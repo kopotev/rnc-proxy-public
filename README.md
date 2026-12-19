@@ -2,7 +2,9 @@
 
 ## RNC Public for ChatGPT
 
-[RNC Public](https://rnc-public-api-free.rnc-public-free.workers.dev/) provides numeric searches, Word Portrait statistics and field codes through the official Russian National Corpus API. **20 read-only tools** are published in [ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6b14725a92fc8191885b7e55d076f861). They share **1,000 RNC API attempts per UTC day**. Each batch item sent to the source counts separately. See the [Russian guide to all 20 tools](rnc-public/TOOLS_RU.md).
+[RNC Public](https://rnc-public-api-free.rnc-public-free.workers.dev/) provides Russian National Corpus counts, grammatical and bibliographic filters, Word Portrait statistics and concordance examples with citations. **23 tools are published in [ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6b14725a92fc8191885b7e55d076f861)**. Request up to five examples and then up to fifteen more, including aligned bilingual passages.
+
+[Export available contexts to CSV or JSONL](https://rnc-public-api-free.rnc-public-free.workers.dev/export) on the website. The server exposes 24 tools. OpenAI held `exportContexts` for further review, so the ChatGPT plugin cannot yet create the link. All lookups, batch items and export pages share **1,000 RNC API attempts per UTC day**. See the [Russian tool guide](rnc-public/TOOLS_RU.md).
 
 [Tools, limits and checks](rnc-public/README.md) · [Verified release](rnc-public/release-state.json) · [Проверка с коллегами и обратная связь](rnc-public/PILOT_RU.md)
 
