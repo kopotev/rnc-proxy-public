@@ -1,14 +1,14 @@
 {
-  "deployedAt": "2026-12-19T10:14:49.933309Z",
-  "verifiedAt": "2026-12-19T10:17:27Z",
+  "deployedAt": "2026-12-19T11:46:15.35372Z",
+  "verifiedAt": "2026-12-19T12:01:44Z",
   "worker": {
     "name": "rnc-public-api-free",
     "plan": "Workers Free",
-    "previousVersion": 12,
-    "version": 13,
+    "previousVersion": 13,
+    "version": 14,
     "trafficPercent": 100,
-    "bundleSha256": "fe212eea006393e894fb6d3adb62dc8505ae6b8351c6909ded4b85204cca1860",
-    "codeChange": "Respect upstream backoff and report lower bounds when dated groups lack counts",
+    "bundleSha256": "80cf3884f0055828f91cb71a7b07305b5732b360d0d972993aa5cb07f4c6fb9a",
+    "codeChange": "Add 14 read-only tools for controlled metadata, counts, Word Portrait, sketch comparisons and service availability",
     "sameBudgetNamespace": true,
     "sameCounter": true
   },
@@ -24,7 +24,18 @@
       "code": "DAILY_LIMIT_REACHED",
       "retryAfter": true
     },
-    "sourceThrottle": "Honor Retry-After up to 86400 seconds, default 60 seconds, in memory. Calls paused before a reservation cost no attempts."
+    "sourceThrottle": "Honor Retry-After up to 86400 seconds, default 60 seconds, in memory. Calls paused before a reservation cost no attempts.",
+    "batchMinimum": 2,
+    "batchMaximum": 3,
+    "charge": "One reservation immediately before each outbound RNC request. Skip remaining batch items after any error.",
+    "noRncAttempt": [
+      "health",
+      "getHealth",
+      "initialize",
+      "tools/list",
+      "invalid requests",
+      "paused requests"
+    ]
   },
   "mcp": {
     "packageVersion": "3.1.1",
@@ -34,26 +45,54 @@
       "countLemma",
       "getCorpusStatsDetails",
       "countByPartOfSpeech",
-      "getLemmaDateStats"
+      "getLemmaDateStats",
+      "getHealth",
+      "getCorpusConfig",
+      "listCorpusAttributes",
+      "getCorpusAttribute",
+      "getLexGrammSearchForm",
+      "getParallelSearchForm",
+      "searchLexGramm",
+      "searchParallel",
+      "getQueryStatistics",
+      "getYearlyDistribution",
+      "getWordPortrait",
+      "getWordPortraitDetails",
+      "compareWordSketches",
+      "batchCount"
     ],
     "corpora": 24,
     "mainOnly": [
       "countByPartOfSpeech",
-      "getLemmaDateStats"
+      "getLemmaDateStats",
+      "getCorpusAttribute",
+      "getQueryStatistics",
+      "getYearlyDistribution",
+      "getWordPortrait",
+      "getWordPortraitDetails",
+      "compareWordSketches"
     ],
     "originalThreeDescriptionsAndSchemasUnchanged": true,
     "openAiScan": {
       "date": "2026-12-19",
-      "published": 6,
+      "verifiedAt": "2026-12-19T12:01:24Z",
+      "published": 20,
+      "added": 14,
       "findings": 0,
       "packageResubmitted": false
-    }
+    },
+    "parallelOnly": [
+      "getParallelSearchForm",
+      "searchParallel"
+    ],
+    "originalSixDefinitionsUnchanged": true,
+    "batchMaximum": 3
   },
   "workerTests": {
     "node": "22.16.0",
     "wrangler": "4.144.0",
     "upstream": "mock",
-    "passed": 21,
+    "passed": 30,
     "failed": 0,
     "skipped": 0,
     "remainingAfter64": 936,
@@ -65,7 +104,55 @@
       "simulatedSourceStatus": 500,
       "finalUsed": 1000
     },
-    "standaloneQuotaTests": 3
+    "standaloneQuotaTests": 3,
+    "productionCompatibilityDate": "2026-08-29",
+    "emulatorCompatibilityDate": "2026-08-06",
+    "mixedConcurrency": {
+      "alreadyUsed": 986,
+      "simultaneousCalls": 25,
+      "forwarded": 14,
+      "finalUsed": 1000
+    },
+    "at999": {
+      "batchItems": 2,
+      "forwarded": 1,
+      "remainingItemsRejected": 1,
+      "status": 429
+    },
+    "tests": [
+      "counts preserve zero and safe integers; missing/null/invalid values never become zero",
+      "stats use only vals and counts use only queryStats/corpusStats, never excerpts or breakdowns",
+      "all 24 corpora, optional assigned PARA language, bounded literal items and closed schemas",
+      "source requests have fixed paths/origin, exact form versus lemma fields and one bounded page",
+      "dates count intersecting groups once per year, skip gaps and suppress incomplete or invalid counts",
+      "source failures expose fixed codes and HTTP status without response contents",
+      "the 1,000-attempt release keeps the existing object and the slots already spent at the old cap",
+      "actual SQLite reservations are globally bounded, durable across instances, reset at UTC and resist clock rollback",
+      "the public catalog adds only bounded statistics and closes both raw access paths",
+      "the aggregate search mode sends structured filters and returns only approved numeric fields",
+      "the enabled flag adds only the allowlist and leaves old aggregate results intact",
+      "larger research bodies are opt-in and graph limits apply before a reservation",
+      "local native rejection leaves the shared 1,000-attempt allowance available",
+      "20 public definitions, six unchanged and each new method works through the SDK and the SQLite object",
+      "restricted inputs reject private metadata, redirects, raw result types, expressions and oversize batches before spending",
+      "fixed paths, signed distance, literal words and ordered bilingual constraints",
+      "subcorpus IPM never falls back to corpus volume and a real zero is preserved",
+      "date policies retain gaps, partial years and exact zero without multiplying requests",
+      "category and sketch results expose only allowlisted counts and numeric comparisons",
+      "a batch crossing 1,000 reports just the completed item and never makes request 1,001",
+      "a source 429 pauses mixed tools after the failing item, never charging a skipped item",
+      "concurrent mixed batches and research tools cannot exceed the same daily budget",
+      "real Worker/SQLite DO: initialize and discover without spending attempts, then numeric-only results",
+      "all declared corpora route to fixed RNC stats; lemma uses lex, PARA language preserved",
+      "native routes, batch calls, invalid arguments, wrong headers and notifications cannot spend upstream budget",
+      "SYNTAX counts select GET directly and retain numeric fields, headers and the one-attempt rule",
+      "public numeric tools drop excerpts, arbitrary group labels, source queries and personal metadata",
+      "upstream 429 pauses the live instance without a second attempt, discovery stays available",
+      "80 concurrent calls at 936 used stop at 1,000 attempts, including failed source requests",
+      "missing token and disabled service fail closed without contacting RNC"
+    ],
+    "sourcePatchFilesChecked": 15,
+    "standaloneSampleChecks": 24
   },
   "live": {
     "healthHttp": 200,
@@ -73,30 +160,565 @@
       {
         "path": "/",
         "http": 200,
-        "sha256": "0f6353bf73eb04842ab3a7cb788aed8d1bcbf463847667007182d41fd395257c"
+        "sha256": "e32df95490e2902c48c25449d91a221a8bf4d565ac07e34b24106305dccf4bcf"
       },
       {
         "path": "/terms",
         "http": 200,
-        "sha256": "1412dcfd6091fa0e4131db01f074ada126a55c92f174488c22f78150b1e751d4"
-      },
-      {
-        "path": "/support",
-        "http": 200,
-        "sha256": "539f5795651f05230c6459cf183072491a1b7be0a6e174a7e55794746a3b3a6a"
+        "sha256": "0ed0f256ca4747630be8fec86bc47b3c066d997b8fce8c4bbbc9b9a068e71fbf"
       },
       {
         "path": "/privacy",
         "http": 200,
-        "sha256": "0dc5869421d011cf5fe43aca55c408370a905b2b08cd2d1a374f5357ddc373fb"
+        "sha256": "ea93dcdefad03d73770c8c6e7a9d3c2878293fbc4ae95e00b5d7e4950cac7806"
+      },
+      {
+        "path": "/support",
+        "http": 200,
+        "sha256": "ef000eef833375ea1306102407c968e8dda40a6c46af4b65541723c3e99d0a85"
       }
     ],
     "homepageRepositoryLink": "https://github.com/kopotev/rnc-proxy-public",
     "discoveryHttp": 200,
     "quotaExhaustedForTesting": false,
-    "smokeCasesPassed": 8,
+    "smokeCasesPassed": 24,
     "smokeCases": [
       {
+        "at": "2026-12-19T11:46:29.130Z",
+        "request": {
+          "name": "getHealth",
+          "arguments": {}
+        },
+        "result": {
+          "available": 1,
+          "declaredCorpora": 24,
+          "sharedDailyAttempts": 1000
+        }
+      },
+      {
+        "at": "2026-12-19T11:46:29.570Z",
+        "request": {
+          "name": "getCorpusConfig",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            }
+          }
+        },
+        "result": {
+          "portraitTypes": {
+            "PORTRAIT_STATS": 1,
+            "PORTRAIT_FREQUENCY": 1,
+            "PORTRAIT_SKETCH_DIFFERENCE": 1
+          },
+          "portraitPOS": {
+            "S": 1,
+            "V": 1,
+            "A": 1,
+            "ADV": 1
+          },
+          "statFields": {
+            "created": 1,
+            "genre_fi": 1,
+            "topic": 1,
+            "type": 1,
+            "style": 1,
+            "sphere": 1,
+            "pri_cat": 1
+          },
+          "frequencyFields": {
+            "lex": 1,
+            "form": 1,
+            "gramm": 1,
+            "pos": 1
+          }
+        }
+      },
+      {
+        "at": "2026-12-19T11:46:42.311Z",
+        "request": {
+          "name": "listCorpusAttributes",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            }
+          }
+        },
+        "result": {
+          "sourceFieldCount": 40,
+          "fields": {
+            "created": 1,
+            "genre_fi": 1,
+            "topic": 1,
+            "style": 1,
+            "pri_cat": 1,
+            "medium": 1,
+            "text_orthography": 1,
+            "type:нехудожественная": 1,
+            "type:художественная": 1,
+            "sphere:нехудожественная": 1,
+            "tagging": 1,
+            "publ_year": 1,
+            "sentences": 1,
+            "words": 1,
+            "gr": 1,
+            "sem": 1,
+            "syntax": 1,
+            "syntax_link": 1,
+            "flags": 1,
+            "subcorpus": 1,
+            "chronotop": 1
+          },
+          "withStats": {
+            "created": 1,
+            "genre_fi": 1,
+            "topic": 1,
+            "pri_cat": 1,
+            "sphere:нехудожественная": 1
+          }
+        }
+      },
+      {
+        "at": "2026-12-19T11:46:54.996Z",
+        "request": {
+          "name": "getCorpusAttribute",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            },
+            "attribute": "gr"
+          }
+        },
+        "result": {
+          "optionCount": 70,
+          "values": {
+            "0": 1,
+            "S": 1,
+            "A": 1,
+            "NUM": 1,
+            "ANUM": 1,
+            "V": 1,
+            "ADV": 1,
+            "PRAEDIC": 1,
+            "PARENTH": 1,
+            "SPRO": 1,
+            "APRO": 1,
+            "PRAEDICPRO": 1,
+            "ADVPRO": 1,
+            "PR": 1,
+            "CONJ": 1,
+            "PART": 1,
+            "INTJ": 1,
+            "nom": 1,
+            "voc": 1,
+            "gen": 1,
+            "gen2": 1,
+            "dat": 1,
+            "acc": 1,
+            "acc2": 1,
+            "ins": 1,
+            "loc": 1,
+            "loc2": 1,
+            "adnum": 1,
+            "indic": 1,
+            "imper": 1,
+            "imper2": 1,
+            "cond": 1,
+            "inf": 1,
+            "partcp": 1,
+            "ger": 1,
+            "comp": 1,
+            "comp2": 1,
+            "supr": 1,
+            "plen": 1,
+            "brev": 1,
+            "praes": 1,
+            "fut": 1,
+            "praet": 1,
+            "tran": 1,
+            "intr": 1,
+            "sg": 1,
+            "pl": 1,
+            "1p": 1,
+            "2p": 1,
+            "3p": 1,
+            "ciph": 1,
+            "anom": 1,
+            "distort": 1,
+            "INIT": 1,
+            "abbr": 1,
+            "famn": 1,
+            "persn": 1,
+            "patrn": 1,
+            "topon": 1,
+            "m": 1,
+            "f": 1,
+            "n": 1,
+            "mf": 1,
+            "act": 1,
+            "pass": 1,
+            "med": 1,
+            "anim": 1,
+            "inan": 1,
+            "pf": 1,
+            "ipf": 1
+          }
+        }
+      },
+      {
+        "at": "2026-12-19T11:47:07.895Z",
+        "request": {
+          "name": "getLexGrammSearchForm",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            }
+          }
+        },
+        "result": {
+          "sourceDistanceMin": -100,
+          "sourceDistanceMax": 100,
+          "fields": {
+            "lex": 1,
+            "form": 1,
+            "gramm": 1,
+            "syntax": 1,
+            "dist": 1,
+            "sem": 1,
+            "flags": 1,
+            "syntax_link": 1
+          }
+        }
+      },
+      {
+        "at": "2026-12-19T11:47:20.642Z",
+        "request": {
+          "name": "getParallelSearchForm",
+          "arguments": {
+            "corpus": {
+              "type": "PARA",
+              "lang": "eng"
+            }
+          }
+        },
+        "result": {
+          "foreign": {
+            "sourceDistanceMin": -100,
+            "sourceDistanceMax": 100,
+            "fields": {
+              "lex": 1,
+              "form": 1,
+              "gramm": 1,
+              "dist": 1,
+              "flags": 1,
+              "lang_search": 1
+            }
+          },
+          "russian": {
+            "sourceDistanceMin": -100,
+            "sourceDistanceMax": 100,
+            "fields": {
+              "lex": 1,
+              "form": 1,
+              "gramm": 1,
+              "dist": 1,
+              "sem": 1,
+              "flags": 1,
+              "lang_search": 1
+            }
+          }
+        }
+      },
+      {
+        "at": "2026-12-19T11:47:33.464Z",
+        "request": {
+          "name": "searchLexGramm",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            },
+            "first": {
+              "match": "lemma",
+              "term": "кот"
+            },
+            "second": {
+              "tag": "V",
+              "distanceFrom": -1,
+              "distanceTo": 1
+            }
+          }
+        },
+        "result": {
+          "hits": 7175,
+          "texts": 2212,
+          "denominatorWords": 426191860,
+          "ipm": 16.835140868246523
+        },
+        "testCountMatch": true
+      },
+      {
+        "at": "2026-12-19T11:47:46.224Z",
+        "request": {
+          "name": "searchParallel",
+          "arguments": {
+            "corpus": {
+              "type": "PARA",
+              "lang": "eng"
+            },
+            "foreign": {
+              "match": "lemma",
+              "term": "cat"
+            },
+            "russian": {
+              "match": "lemma",
+              "term": "кот"
+            }
+          }
+        },
+        "result": {
+          "hits": 921,
+          "texts": 132,
+          "corpusWords": 52036252
+        },
+        "testCountMatch": true
+      },
+      {
+        "at": "2026-12-19T11:47:59.047Z",
+        "request": {
+          "name": "getQueryStatistics",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            },
+            "match": "lemma",
+            "term": "книга",
+            "yearFrom": 2000,
+            "yearTo": 2002
+          }
+        },
+        "result": {
+          "hits": 13939,
+          "texts": 1891,
+          "subcorpusTexts": 12520,
+          "subcorpusWords": 30239321,
+          "ipm": 460.956117367847
+        },
+        "testCountMatch": true
+      },
+      {
+        "at": "2026-12-19T11:48:13.033Z",
+        "request": {
+          "name": "getYearlyDistribution",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            },
+            "lemma": "книга",
+            "partOfSpeech": "S",
+            "yearFrom": 2000,
+            "yearTo": 2002,
+            "intervalPolicy": "intersect"
+          }
+        },
+        "result": {
+          "years": [
+            {
+              "year": 2000,
+              "groups": 68,
+              "multiYearGroups": 67,
+              "groupsWithoutHits": 15,
+              "minimumHits": 4300
+            },
+            {
+              "year": 2001,
+              "groups": 51,
+              "multiYearGroups": 50,
+              "groupsWithoutHits": 10,
+              "minimumHits": 5344
+            },
+            {
+              "year": 2002,
+              "groups": 48,
+              "multiYearGroups": 47,
+              "groupsWithoutHits": 9,
+              "minimumHits": 6548
+            }
+          ],
+          "missingYears": []
+        }
+      },
+      {
+        "at": "2026-12-19T11:48:25.802Z",
+        "request": {
+          "name": "getWordPortrait",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            },
+            "lemma": "книга",
+            "partOfSpeech": "S"
+          }
+        },
+        "result": {
+          "portraitIpm": 494.516,
+          "frequencyCategory": 4
+        }
+      },
+      {
+        "at": "2026-12-19T11:48:39.464Z",
+        "request": {
+          "name": "getWordPortraitDetails",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            },
+            "lemma": "книга",
+            "partOfSpeech": "S",
+            "field": "pri_cat"
+          }
+        },
+        "result": {
+          "groups": {
+            "нехудожественная": {
+              "hits": 150108,
+              "texts": 20966,
+              "denominatorWords": 245013460,
+              "totalTexts": 126970,
+              "ipm": 612.6520559319475
+            },
+            "художественная": {
+              "hits": 60528,
+              "texts": 6047,
+              "denominatorWords": 181178400,
+              "totalTexts": 13725,
+              "ipm": 334.0795591527467
+            }
+          },
+          "omittedGroups": 0
+        }
+      },
+      {
+        "at": "2026-12-19T11:48:52.293Z",
+        "request": {
+          "name": "compareWordSketches",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            },
+            "lemma_1": "книга",
+            "lemma_2": "газета",
+            "partOfSpeech": "S",
+            "collocate": "толстый"
+          }
+        },
+        "result": {
+          "sketchHits": [
+            210756,
+            96942
+          ],
+          "relations": {
+            "amod_S_A": {
+              "sampleRows": 12,
+              "joint": [
+                852,
+                13
+              ],
+              "dice": [
+                8.37721,
+                2.78228
+              ]
+            },
+            "nsubj_S_V": {
+              "sampleRows": 12
+            },
+            "obj_S_V": {
+              "sampleRows": 11
+            },
+            "iobj_S_V": {
+              "sampleRows": 12
+            },
+            "obl_S_V": {
+              "sampleRows": 10
+            },
+            "conj_S_S": {
+              "sampleRows": 9
+            }
+          },
+          "sampleRelationsWithMatch": 1
+        }
+      },
+      {
+        "at": "2026-12-19T11:49:05.085Z",
+        "request": {
+          "name": "getQueryStatistics",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            },
+            "match": "lemma",
+            "term": "книга",
+            "genre": "фантастика"
+          }
+        },
+        "result": {
+          "hits": 3116,
+          "texts": 359,
+          "subcorpusTexts": 867,
+          "subcorpusWords": 11131034,
+          "ipm": 279.9380542724063
+        },
+        "testCountMatch": true
+      },
+      {
+        "at": "2026-12-19T11:49:19.091Z",
+        "request": {
+          "name": "getYearlyDistribution",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            },
+            "lemma": "книга",
+            "partOfSpeech": "S",
+            "yearFrom": 2000,
+            "yearTo": 2002,
+            "intervalPolicy": "exact"
+          }
+        },
+        "result": {
+          "years": [
+            {
+              "year": 2000,
+              "groups": 1,
+              "multiYearGroups": 0,
+              "hits": 2327,
+              "texts": 239,
+              "denominatorWords": 6461249,
+              "ipm": 360.1470861129171
+            },
+            {
+              "year": 2001,
+              "groups": 1,
+              "multiYearGroups": 0,
+              "hits": 3995,
+              "texts": 475,
+              "denominatorWords": 8427684,
+              "ipm": 474.0329608941199
+            },
+            {
+              "year": 2002,
+              "groups": 1,
+              "multiYearGroups": 0,
+              "hits": 5516,
+              "texts": 1026,
+              "denominatorWords": 10984355,
+              "ipm": 502.1687663954779
+            }
+          ],
+          "missingYears": []
+        }
+      },
+      {
+        "at": "2026-12-19T11:49:33.050Z",
         "request": {
           "name": "getLemmaDateStats",
           "arguments": {
@@ -133,9 +755,11 @@
               "minimumHits": 6548
             }
           ]
-        }
+        },
+        "baselineMatch": true
       },
       {
+        "at": "2026-12-19T11:49:45.802Z",
         "request": {
           "name": "getCorpusStats",
           "arguments": {
@@ -148,9 +772,11 @@
           "textCount": 1392,
           "sentenceCount": 111213,
           "wordUsageCount": 1595659
-        }
+        },
+        "baselineMatch": true
       },
       {
+        "at": "2026-12-19T11:49:58.508Z",
         "request": {
           "name": "countLemma",
           "arguments": {
@@ -165,9 +791,11 @@
           "texts": 189,
           "denominatorWords": 1595659,
           "ipm": 469.3985369054416
-        }
+        },
+        "baselineMatch": true
       },
       {
+        "at": "2026-12-19T11:50:11.289Z",
         "request": {
           "name": "countWordForm",
           "arguments": {
@@ -182,9 +810,11 @@
           "texts": 103,
           "denominatorWords": 1595659,
           "ipm": 129.72696547319947
-        }
+        },
+        "baselineMatch": true
       },
       {
+        "at": "2026-12-19T11:50:24.074Z",
         "request": {
           "name": "countLemma",
           "arguments": {
@@ -199,9 +829,11 @@
           "texts": 27014,
           "denominatorWords": 426191860,
           "ipm": 494.2938140582976
-        }
+        },
+        "baselineMatch": true
       },
       {
+        "at": "2026-12-19T11:50:36.850Z",
         "request": {
           "name": "getCorpusStatsDetails",
           "arguments": {
@@ -223,9 +855,11 @@
               "wordUsageCount": 5986201
             }
           }
-        }
+        },
+        "baselineMatch": true
       },
       {
+        "at": "2026-12-19T11:50:49.717Z",
         "request": {
           "name": "countByPartOfSpeech",
           "arguments": {
@@ -242,9 +876,11 @@
           "texts": 6065,
           "denominatorWords": 426191860,
           "ipm": 48.47112753397027
-        }
+        },
+        "baselineMatch": true
       },
       {
+        "at": "2026-12-19T11:51:02.540Z",
         "request": {
           "name": "countByPartOfSpeech",
           "arguments": {
@@ -261,9 +897,53 @@
           "texts": 5040,
           "denominatorWords": 426191860,
           "ipm": 29.18403931975613
+        },
+        "baselineMatch": true
+      },
+      {
+        "at": "2026-12-19T11:51:15.420Z",
+        "request": {
+          "name": "batchCount",
+          "arguments": {
+            "corpus": {
+              "type": "SYNTAX"
+            },
+            "queries": [
+              {
+                "match": "lemma",
+                "term": "книга"
+              },
+              {
+                "match": "form",
+                "term": "книги"
+              }
+            ]
+          }
+        },
+        "result": {
+          "items": [
+            {
+              "hits": 749,
+              "texts": 189,
+              "denominatorWords": 1595659,
+              "ipm": 469.3985369054416
+            },
+            {
+              "hits": 207,
+              "texts": 103,
+              "denominatorWords": 1595659,
+              "ipm": 129.72696547319947
+            }
+          ]
         }
       }
-    ]
+    ],
+    "distinctTools": 20,
+    "startedAt": "2026-12-19T11:46:27.407Z",
+    "endedAt": "2026-12-19T11:51:15.423Z",
+    "publicApiAttemptsInReplay": 24,
+    "unchangedChecks": 8,
+    "independentReferenceCountMatches": 4
   },
   "history": [
     {
@@ -282,6 +962,14 @@
       "deployedAt": "2026-12-19T10:10:08.808962Z",
       "change": "Direct SYNTAX GET and three bounded numeric lookups",
       "followUp": "Missing counts in date groups and a source HTTP 429 were observed. Version 13 handles both."
+    },
+    {
+      "version": 13,
+      "deployedAt": "2026-12-19T10:14:49.933309Z",
+      "bundleSha256": "fe212eea006393e894fb6d3adb62dc8505ae6b8351c6909ded4b85204cca1860",
+      "change": "Respect upstream backoff and report lower bounds when dated groups lack counts",
+      "tools": 6,
+      "openAiPublished": 6
     }
   ]
 }
