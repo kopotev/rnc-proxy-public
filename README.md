@@ -2,9 +2,11 @@
 
 ## RNC Public for ChatGPT
 
-[RNC Public](https://rnc-public-api-free.rnc-public-free.workers.dev/) provides Russian National Corpus counts, grammatical and bibliographic filters, Word Portrait statistics and concordance examples with citations. **23 tools are published in [ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6b14725a92fc8191885b7e55d076f861)**. Request up to five examples and then up to fifteen more, including aligned bilingual passages.
+[RNC Public](https://rnc-public-api-free.rnc-public-free.workers.dev/) has **26 active tools in [ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6b14725a92fc8191885b7e55d076f861)**. Ask in chat for counts, filtered searches, Word Portrait statistics or cited examples. Read up to five examples and then up to fifteen more, including aligned bilingual passages.
 
-[Export available contexts to CSV or JSONL](https://rnc-public-api-free.rnc-public-free.workers.dev/export) on the website. The server exposes 24 tools. OpenAI held `exportContexts` for further review, so the ChatGPT plugin cannot yet create the link. All lookups, batch items and export pages share **1,000 RNC API attempts per UTC day**. See the [Russian tool guide](rnc-public/TOOLS_RU.md).
+For more than 20 requested rows, all rows, or an explicit export of any size, RNC Public can prepare a CSV of contexts or statistics. Check the preview and coverage in chat. Anyone with the direct link can download for **24 hours from readiness**. The chat includes a UTC expiry. A high count on its own does not trigger a file.
+
+All users share **1,000 RNC API attempts per UTC day**. Checking progress and downloading a ready CSV use none. The three CSV tools passed automated checks. The separate shared instructions are still awaiting further review. The published package remains 3.1.1. See the [Russian tool guide](rnc-public/TOOLS_RU.md).
 
 [Tools, limits and checks](rnc-public/README.md) · [Verified release](rnc-public/release-state.json) · [Проверка с коллегами и обратная связь](rnc-public/PILOT_RU.md)
 

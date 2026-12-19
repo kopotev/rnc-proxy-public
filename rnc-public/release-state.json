@@ -1,14 +1,14 @@
 {
-  "deployedAt": "2026-12-19T13:42:55.138579Z",
-  "verifiedAt": "2026-12-19T13:45:14.773Z",
+  "deployedAt": "2026-12-19T17:14:17.691723Z",
+  "verifiedAt": "2026-12-19T17:18:19Z",
   "worker": {
     "name": "rnc-public-api-free",
     "plan": "Workers Free",
-    "previousVersion": 15,
-    "version": 16,
+    "previousVersion": 17,
+    "version": 18,
     "trafficPercent": 100,
-    "bundleSha256": "3b20e39ea97a3e83b8474dd559c9148ca37bd89d06dca3fa6c98cba52ceab164",
-    "codeChange": "Standalone export form and bounded waits for cold concordance pages. No retries. Same MCP catalog as version 15.",
+    "bundleSha256": "686f44ed6e9216643dc7960e3429e7e70b65051d78b439a6c3eecfe56417af8b",
+    "codeChange": "Temporary in-chat context and statistics CSV. Distinguishes requested sample size from full source coverage. Site, expiry, usage and data handling updated.",
     "sameBudgetNamespace": true,
     "sameCounter": true,
     "outboundHeaders": {
@@ -33,7 +33,8 @@
     "whenExhausted": {
       "http": 429,
       "code": "DAILY_LIMIT_REACHED",
-      "retryAfter": true
+      "retryAfter": true,
+      "csv": "New RNC jobs are rejected before storage at the daily limit. Interrupted jobs with prior rows remain available as partial files. No automatic retry."
     },
     "sourceThrottle": "Honor Retry-After up to 86400 seconds, default 60 seconds, in memory. Calls paused before a reservation cost no attempts.",
     "batchMinimum": 2,
@@ -44,11 +45,15 @@
       "getHealth",
       "initialize",
       "tools/list",
+      "resources/list",
+      "resources/read",
       "invalid requests",
       "paused requests",
-      "exportContexts",
+      "getCsvExport",
+      "exportStatistics with getHealth",
+      "ready file GET or HEAD",
       "website form",
-      "opening the export link",
+      "opening the older website link",
       "local file save"
     ]
   },
@@ -78,7 +83,9 @@
       "countFiltered",
       "getContexts",
       "getParallelContexts",
-      "exportContexts"
+      "exportContexts",
+      "exportStatistics",
+      "getCsvExport"
     ],
     "corpora": 24,
     "mainOnly": [
@@ -94,23 +101,22 @@
     "originalThreeDescriptionsAndSchemasUnchanged": true,
     "openAiScan": {
       "date": "2026-12-19",
-      "verifiedAt": "2026-12-19T13:34:09Z",
-      "workerVersionAtScan": 15,
-      "definitionsUnchangedOnVersion16": true,
-      "published": 23,
+      "verifiedAt": "2026-12-19T17:16:25Z",
+      "reviewedAt": "2026-12-19T17:15:30Z",
+      "workerVersionAtScan": 18,
+      "published": 26,
       "added": 3,
       "addedTools": [
-        "countFiltered",
-        "getContexts",
-        "getParallelContexts"
+        "exportContexts",
+        "exportStatistics",
+        "getCsvExport"
       ],
       "findings": 1,
-      "unpublished": [
-        {
-          "name": "exportContexts",
-          "reason": "OpenAI requires further review before publication."
-        }
-      ],
+      "unpublished": [],
+      "serverInstructions": {
+        "published": false,
+        "reason": "These server instructions need further review."
+      },
       "manualReviewRequested": false,
       "packageResubmitted": false
     },
@@ -122,7 +128,7 @@
     "originalSixDefinitionsUnchanged": true,
     "batchMaximum": 3,
     "originalTwentyDefinitionsUnchanged": true,
-    "listingUpdate": "Package 3.1.1 remains live. The revised description, logo and research skill are outside this release.",
+    "listingUpdate": "Public package 3.1.1 remains published with zero packaged skills. Updated listing, icon and research guide remain local draft materials pending feedback.",
     "contexts": {
       "initialMax": 5,
       "continuationMax": 15,
@@ -151,14 +157,47 @@
       "defaultDocsPerPage": 10,
       "requestedSnippetsPerDoc": 50,
       "automaticRetries": 0,
-      "completeOnlyIfReconciled": true
+      "completeOnlyIfReconciled": true,
+      "role": "Legacy website searches and bookmarks only. Chat CSV requires no form."
+    },
+    "originalTwentyThreeDefinitionsUnchanged": true,
+    "csv": {
+      "contexts": "exportContexts",
+      "statistics": "exportStatistics",
+      "status": "getCsvExport",
+      "statisticSources": 21,
+      "requestedRowsAbove": 20,
+      "explicitExportAnySize": true,
+      "allResults": true,
+      "automaticOnHitCount": false,
+      "firstPreviewMax": 5,
+      "continuationMax": 15,
+      "parameters": "Use maxRows for a numbered context sample. Omit for all. Statistics use the original sourceTool and validated parameters.",
+      "resource": "ui://rnc-public/csv/v1.html",
+      "linkAccess": "Anyone with the URL or job identifier",
+      "hoursAfterReady": 24,
+      "readyOrPartialFiles": true,
+      "expiresAt": "UTC",
+      "statusCheckRncCost": 0,
+      "downloadRncCost": 0,
+      "storage": "Existing SQLite Durable Object on Workers Free",
+      "prepareHours": 24,
+      "maxFileMiB": 128,
+      "maxTotalMiB": 384,
+      "maxConcurrentJobs": 8,
+      "maxStoredJobs": 2048,
+      "docsPerPage": 10,
+      "pageDelaySeconds": 13,
+      "cleanup": "Scheduled alarm. Reads fail at expiry even if cleanup has not run. No automatic restart of interrupted pages.",
+      "format": "UTF-8 BOM, CSV, CRLF",
+      "explicitSamples": "requestSatisfied and limitedToRequest are distinct from complete. A sample can retain coverage warnings."
     }
   },
   "workerTests": {
     "node": "22.16.0",
     "wrangler": "4.144.0",
     "upstream": "mock",
-    "passed": 44,
+    "passed": 56,
     "failed": 0,
     "skipped": 0,
     "remainingAfter64": 936,
@@ -208,6 +247,18 @@
       "an unresponsive transport cannot hang preview or export and costs only one attempt",
       "mixed export and searches cannot spend an extra attempt at the boundary",
       "MCP and same-origin downloads work through the actual Worker and the same SQLite budget",
+      "requested 21 stops inside the last page, all keeps 25, polls and repeated downloads spend nothing",
+      "24h from readiness, including after restart and delayed cleanup, UTC counter survives deletion",
+      "five available rows satisfy a five-row sample despite document caps, full retrieval retains a partial status",
+      "quota stop preserves a clearly partial file, retries blocked and no overspend",
+      "no partial link on initial outage, source Retry-After also pauses a new export",
+      "drift and repeated documents roll back the added page without truncating earlier rows",
+      "crash during page reservation never reissues the claimed page or returns a premature link",
+      "zero matches yield a header only, large UTF-8 data stream through multiple parts without corruption",
+      "restricted CSV contracts reject arbitrary uploads, external URLs, nesting and private methods before storage",
+      "numeric requests use the same budget, preserve successful prefix of a batch and export local health without lookup",
+      "storage and queue guards refuse new work before spending, preserve previous pages on overflow",
+      "statistics export represents missing years, lower bounds and categories without inventing zeros",
       "the public catalog separates context operations and closes both raw access paths",
       "the aggregate search mode sends structured filters and returns only approved numeric fields",
       "the enabled flag adds only the allowlist and leaves old aggregate results intact",
@@ -231,64 +282,63 @@
       "80 concurrent calls at 936 used stop at 1,000 attempts, including failed source requests",
       "missing token and disabled service fail closed without contacting RNC"
     ],
-    "sourcePatchFilesChecked": 20,
+    "sourcePatchFilesChecked": 19,
     "standaloneSampleChecks": 24,
-    "patchReplayFilesMatched": 36,
+    "patchReplayFilesMatched": 41,
     "contextsPatchSha256": "ce9c074c70ddea09bac143192ec3fee54546a4a0e2de5cf1d03ce8ec7805b973",
     "browserFixture": {
-      "rows": 21,
-      "pages": 3,
-      "resumedAfterRows": 20,
-      "downloadEvents": [
-        "CSV",
-        "JSONL",
-        "coverage report"
-      ],
-      "standaloneFormChecks": [
-        "invalid empty input",
-        "parallel pair",
-        "editing",
-        "metadata sample",
-        "first page",
-        "restore after reload"
+      "type": "Local browser with simulated MCP Apps host",
+      "checked": [
+        "initial progress",
+        "automatic read-only status call",
+        "manual status call",
+        "five inline rows with credits",
+        "320px frame",
+        "partial warning and label",
+        "English and Russian",
+        "validated download target",
+        "untrusted URL hidden",
+        "expired link removed"
       ]
     },
     "headers": {
-      "catalogTools": 24,
-      "interceptedRequests": 35,
+      "catalogTools": 26,
+      "interceptedRequests": 41,
       "networkCalls": 0
-    }
+    },
+    "chatCsvPatchSha256": "be76dbecc0db757c5a451dcf27829c3b95f7e83fd5fab2398dfa4ab37d404e1d",
+    "expiryEvidence": "Controlled SQLite clock and storage restart. Last millisecond before expiry available. At expiry GET and HEAD reject before scheduled cleanup. No 24-hour wall-clock wait."
   },
   "live": {
-    "version": 16,
-    "startedAt": "2026-12-19T13:43:14.131Z",
-    "endedAt": "2026-12-19T13:45:14.773Z",
+    "version": 18,
+    "startedAt": "2026-12-19T17:14:45.314Z",
+    "endedAt": "2026-12-19T17:17:24.321Z",
     "healthHttp": 200,
     "pages": [
       {
         "path": "/",
         "http": 200,
-        "sha256": "69f55bb01c68d192c7582be33718d16aeab28a2295f36b4697475b0590ce98f0"
+        "sha256": "0420db210c406603ac4ca3d5cc473faa2371a7cbbbaac8070916e06201ab58a5"
       },
       {
         "path": "/terms",
         "http": 200,
-        "sha256": "01ea0e7d1f2d033be9b8353a1d740bab7c08db0b596e3265ed3ff64a83ca7dfd"
+        "sha256": "f94797844e7d6697b4d28633561b6e4e4f8e353daa678e1c11f4713117ba98cb"
       },
       {
         "path": "/privacy",
         "http": 200,
-        "sha256": "15764bf2ac74a7d6b9b51d46b1116be1d58af3aec369826cbca5f0904fa97d87"
+        "sha256": "c5da933165f7b70bde129712abd5d211c08ffeb3520cbfef43f462d7fa820159"
       },
       {
         "path": "/support",
         "http": 200,
-        "sha256": "929d1f9fc3bb6660d9464c25a963bb09b667fcfd22b75e1c539a63ade3ff0dca"
+        "sha256": "350dc0977507b7810a83eb30113f8185931a105e8c3a18d0483e6b3a9c8783ce"
       },
       {
         "path": "/export",
         "http": 200,
-        "sha256": "ca2fab8decacf710586fe22425d2caa3c4ccb8458ff007f61600b3da0e5a759c"
+        "sha256": "5c3a7a66e3d5fd0e7551314c59c202eb89d913ec9fb3934b01ff215c7d6683e4"
       },
       {
         "path": "/export.js",
@@ -298,7 +348,7 @@
       {
         "path": "/export-data.js",
         "http": 200,
-        "sha256": "92c91590fbac37cb74f9f1ee8fc07755d6871fab9d3dcbc4924b4a9f1e037e1c"
+        "sha256": "7934d595a3d191b3861e7400ccb333b1b4141b07be7e0f8630489be52846eb85"
       },
       {
         "path": "/export-form.js",
@@ -313,48 +363,13 @@
     ],
     "homepageRepositoryLink": true,
     "discoveryHttp": 200,
-    "toolsListed": 24,
-    "verifiedAgainstPreviousDefinitions": 20,
+    "toolsListed": 26,
+    "verifiedAgainstPreviousDefinitions": 23,
     "quotaExhaustedForTesting": false,
-    "publicApiAttemptsInReplay": 10,
-    "smokeCasesPassed": 13,
+    "publicApiAttemptsInReplay": 11,
+    "smokeCasesPassed": 9,
     "inputs": {
-      "filtered": {
-        "corpus": {
-          "type": "MAIN"
-        },
-        "words": [
-          {
-            "lemma": "книга",
-            "grammar": [
-              "S",
-              "gen",
-              "pl"
-            ]
-          }
-        ],
-        "metadata": {
-          "category": "художественная",
-          "genre": "фантастика"
-        }
-      },
-      "parallel": {
-        "corpus": {
-          "type": "PARA",
-          "lang": "eng"
-        },
-        "words": [
-          {
-            "lemma": "кот"
-          }
-        ],
-        "foreignWords": [
-          {
-            "lemma": "cat"
-          }
-        ]
-      },
-      "export": {
+      "main": {
         "corpus": {
           "type": "MAIN"
         },
@@ -375,326 +390,276 @@
           "yearTo": 2009
         }
       },
+      "parallel": {
+        "corpus": {
+          "type": "PARA",
+          "lang": "eng"
+        },
+        "words": [
+          {
+            "lemma": "кот"
+          }
+        ],
+        "foreignWords": [
+          {
+            "lemma": "cat"
+          }
+        ]
+      },
       "syntaxCount": {
         "corpus": {
           "type": "SYNTAX"
         },
         "lemma": "книга"
       },
-      "syntaxContexts": {
+      "years": {
         "corpus": {
-          "type": "SYNTAX"
+          "type": "MAIN"
         },
-        "words": [
-          {
-            "lemma": "книга"
-          }
-        ]
+        "lemma": "книга",
+        "yearFrom": 2000,
+        "yearTo": 2020,
+        "partOfSpeech": "S",
+        "intervalPolicy": "exact"
       }
     },
-    "caseNotes": "Count and preview use filtered. Parallel preview and single-page export use parallel. The three-page export uses export. SYNTAX count uses syntaxCount. syntaxContexts is a local header fixture only. Export row, document and hit totals are cumulative. No text, titles, author names, document IDs or continuation tokens retained.",
+    "caseNotes": [
+      "Direct MCP requests to the production endpoint. Seven files checked with HEAD, GET, UTF-8, row counts, status and unchanged 24-hour expiry. The chat case calls getContexts twice.",
+      "The replay counts the RNC lookups implied by successful pages, previews and counts. No read of the shared counter. Excludes scans, version 17 and a separate connected-client lookup.",
+      "No capability URLs, job identifiers or excerpts are included. A separate colleague pilot covers selection of the tools from natural-language requests."
+    ],
     "cases": [
       {
-        "name": "getHealth",
-        "at": "2026-12-19T13:43:17.339Z",
-        "result": {
-          "available": 1,
-          "declaredCorpora": 24,
-          "sharedDailyAttempts": 1000
-        }
-      },
-      {
-        "name": "exportContexts",
-        "at": "2026-12-19T13:43:17.398Z",
-        "corpus": {
-          "type": "MAIN"
-        },
-        "started": false,
-        "formats": [
-          "CSV",
-          "JSONL"
-        ],
-        "fragmentVerified": true
-      },
-      {
-        "name": "export/page",
-        "at": "2026-12-19T13:43:18.271Z",
-        "corpus": {
-          "type": "MAIN"
-        },
-        "page": 0,
-        "size": 10,
-        "rows": 35,
-        "docs": 10,
-        "hits": 35,
-        "expected": {
-          "hits": 98,
-          "texts": 24,
-          "subcorpusWords": 1878620,
-          "ipm": 52.165951602772246
-        },
-        "pages": 3,
-        "complete": false,
-        "done": false,
-        "underfilled": 0,
-        "unknown": 0,
-        "unreadable": 0,
-        "formatsChecked": [
-          "CSV",
-          "JSONL"
-        ],
-        "warnings": 0
-      },
-      {
-        "name": "export/page",
-        "at": "2026-12-19T13:43:31.081Z",
-        "corpus": {
-          "type": "MAIN"
-        },
-        "page": 1,
-        "size": 10,
-        "rows": 76,
-        "docs": 20,
-        "hits": 79,
-        "expected": {
-          "hits": 98,
-          "texts": 24,
-          "subcorpusWords": 1878620,
-          "ipm": 52.165951602772246
-        },
-        "pages": 3,
-        "complete": false,
-        "done": false,
-        "underfilled": 0,
-        "unknown": 0,
-        "unreadable": 0,
-        "formatsChecked": [
-          "CSV",
-          "JSONL"
-        ],
-        "warnings": 0
-      },
-      {
-        "name": "export/page",
-        "at": "2026-12-19T13:43:43.880Z",
-        "corpus": {
-          "type": "MAIN"
-        },
-        "page": 2,
-        "size": 10,
-        "rows": 94,
-        "docs": 24,
-        "hits": 98,
-        "expected": {
-          "hits": 98,
-          "texts": 24,
-          "subcorpusWords": 1878620,
-          "ipm": 52.165951602772246
-        },
-        "pages": 3,
-        "complete": true,
-        "done": true,
-        "underfilled": 0,
-        "unknown": 0,
-        "unreadable": 0,
-        "formatsChecked": [
-          "CSV",
-          "JSONL"
-        ],
-        "warnings": 0
-      },
-      {
-        "name": "exportContexts",
-        "at": "2026-12-19T13:43:43.947Z",
-        "corpus": {
-          "type": "PARA",
-          "lang": "eng"
-        },
-        "started": false,
-        "formats": [
-          "CSV",
-          "JSONL"
-        ],
-        "fragmentVerified": true
-      },
-      {
-        "name": "export/page",
-        "at": "2026-12-19T13:43:56.662Z",
-        "corpus": {
-          "type": "PARA",
-          "lang": "eng"
-        },
-        "page": 0,
-        "size": 1,
+        "at": "2026-12-19T17:14:45.704Z",
+        "case": "health",
+        "status": "ready",
         "rows": 1,
-        "docs": 1,
-        "hits": 1,
-        "expected": {
-          "hits": 921,
-          "texts": 132,
-          "corpusWords": 52036252
-        },
-        "pages": 132,
+        "pages": 1,
+        "totalPages": 1,
+        "complete": true,
+        "limitedToRequest": false,
+        "warnings": [],
+        "createdAt": "2026-12-19T17:14:45.385Z",
+        "readyAt": "2026-12-19T17:14:45.385Z",
+        "expiresAt": "2026-12-20T17:14:45.385Z"
+      },
+      {
+        "at": "2026-12-19T17:14:46.083Z",
+        "case": "health",
+        "verified": true,
+        "bytes": 175,
+        "records": 1,
+        "polls": 0,
+        "expiresInHours": 24
+      },
+      {
+        "at": "2026-12-19T17:15:04.059Z",
+        "case": "discovery",
+        "tools": 26,
+        "statisticSources": 21,
+        "card": true,
+        "sharedDailyAttempts": 1000
+      },
+      {
+        "at": "2026-12-19T17:15:05.307Z",
+        "case": "parallel",
+        "status": "ready",
+        "rows": 5,
+        "pages": 1,
+        "totalPages": 14,
+        "hits": 921,
+        "documents": 132,
         "complete": false,
-        "done": false,
-        "underfilled": 0,
-        "unknown": 0,
-        "unreadable": 0,
-        "formatsChecked": [
-          "CSV",
-          "JSONL"
+        "limitedToRequest": true,
+        "warnings": [
+          "В 3 документах выдано меньше совпадений, чем указал НКРЯ."
         ],
-        "warnings": 0
+        "createdAt": "2026-12-19T17:15:04.055Z",
+        "readyAt": "2026-12-19T17:15:05.142Z",
+        "expiresAt": "2026-12-20T17:15:05.142Z"
       },
       {
-        "name": "countFiltered",
-        "at": "2026-12-19T13:44:09.821Z",
-        "result": {
-          "hits": 428,
-          "texts": 154,
-          "subcorpusWords": 11125843,
-          "ipm": 38.46899511344893
-        },
-        "reference": true
+        "at": "2026-12-19T17:15:05.673Z",
+        "case": "parallel",
+        "verified": true,
+        "bytes": 3952,
+        "records": 5,
+        "polls": 0,
+        "expiresInHours": 24,
+        "credits": 5
       },
       {
-        "name": "getContexts",
-        "at": "2026-12-19T13:44:22.959Z",
-        "corpus": {
-          "type": "MAIN"
-        },
-        "range": [
-          1,
-          5
-        ],
-        "returned": 5,
-        "distinct": 5,
-        "stats": {
-          "hits": 428,
-          "texts": 154,
-          "subcorpusWords": 11125843,
-          "ipm": 38.46899511344893
-        },
-        "credits": {
-          "authors": 5,
-          "titles": 5,
-          "years": 5
-        },
-        "continuation": true
+        "at": "2026-12-19T17:15:19.955Z",
+        "case": "years",
+        "status": "ready",
+        "rows": 21,
+        "pages": 1,
+        "totalPages": 1,
+        "complete": true,
+        "limitedToRequest": false,
+        "warnings": [],
+        "createdAt": "2026-12-19T17:15:18.326Z",
+        "readyAt": "2026-12-19T17:15:19.772Z",
+        "expiresAt": "2026-12-20T17:15:19.772Z"
       },
       {
-        "name": "getContexts",
-        "at": "2026-12-19T13:44:36.248Z",
-        "corpus": {
-          "type": "MAIN"
-        },
-        "range": [
-          6,
-          20
-        ],
-        "returned": 15,
-        "distinct": 20,
-        "stats": {
-          "hits": 428,
-          "texts": 154,
-          "subcorpusWords": 11125843,
-          "ipm": 38.46899511344893
-        },
-        "credits": {
-          "authors": 15,
-          "titles": 15,
-          "years": 15
-        },
-        "continuation": false
+        "at": "2026-12-19T17:15:20.367Z",
+        "case": "years",
+        "verified": true,
+        "bytes": 5899,
+        "records": 21,
+        "polls": 0,
+        "expiresInHours": 24
       },
       {
-        "name": "getParallelContexts",
-        "at": "2026-12-19T13:44:48.882Z",
-        "corpus": {
-          "type": "PARA",
-          "lang": "eng"
-        },
-        "range": [
-          1,
-          5
-        ],
-        "returned": 5,
-        "distinct": 5,
-        "stats": {
-          "hits": 921,
-          "texts": 132,
-          "corpusWords": 52036252
-        },
-        "credits": {
-          "authors": 5,
-          "titles": 5,
-          "years": 5,
-          "translations": 5,
-          "translators": 5,
-          "paired": 5
-        },
-        "continuation": true
+        "at": "2026-12-19T17:15:33.413Z",
+        "case": "numbers",
+        "status": "ready",
+        "rows": 1,
+        "pages": 1,
+        "totalPages": 1,
+        "complete": true,
+        "limitedToRequest": false,
+        "warnings": [],
+        "createdAt": "2026-12-19T17:15:33.027Z",
+        "readyAt": "2026-12-19T17:15:33.249Z",
+        "expiresAt": "2026-12-20T17:15:33.249Z"
       },
       {
-        "name": "getParallelContexts",
-        "at": "2026-12-19T13:45:02.818Z",
-        "corpus": {
-          "type": "PARA",
-          "lang": "eng"
-        },
-        "range": [
-          6,
-          20
-        ],
-        "returned": 15,
-        "distinct": 20,
-        "stats": {
-          "hits": 921,
-          "texts": 132,
-          "corpusWords": 52036252
-        },
-        "credits": {
-          "authors": 15,
-          "titles": 15,
-          "years": 15,
-          "translations": 15,
-          "translators": 15,
-          "paired": 15
-        },
-        "continuation": false
+        "at": "2026-12-19T17:15:33.748Z",
+        "case": "numbers",
+        "verified": true,
+        "bytes": 250,
+        "records": 1,
+        "polls": 0,
+        "expiresInHours": 24
       },
       {
-        "name": "countLemma",
-        "at": "2026-12-19T13:45:14.771Z",
-        "corpus": "SYNTAX",
-        "result": {
-          "hits": 749,
-          "texts": 189,
-          "denominatorWords": 1595659,
-          "ipm": 469.3985369054416
-        },
-        "reference": true
+        "at": "2026-12-19T17:15:47.148Z",
+        "case": "sample",
+        "status": "ready",
+        "rows": 21,
+        "pages": 1,
+        "totalPages": 3,
+        "hits": 98,
+        "documents": 24,
+        "complete": false,
+        "limitedToRequest": true,
+        "warnings": [],
+        "createdAt": "2026-12-19T17:15:46.442Z",
+        "readyAt": "2026-12-19T17:15:46.954Z",
+        "expiresAt": "2026-12-20T17:15:46.954Z"
+      },
+      {
+        "at": "2026-12-19T17:15:47.485Z",
+        "case": "sample",
+        "verified": true,
+        "bytes": 9083,
+        "records": 21,
+        "polls": 0,
+        "expiresInHours": 24,
+        "credits": 5
+      },
+      {
+        "at": "2026-12-19T17:16:00.988Z",
+        "case": "all",
+        "status": "preparing",
+        "rows": 35,
+        "pages": 1,
+        "totalPages": 3
+      },
+      {
+        "at": "2026-12-19T17:16:16.157Z",
+        "case": "all",
+        "status": "preparing",
+        "rows": 76,
+        "pages": 2,
+        "totalPages": 3
+      },
+      {
+        "at": "2026-12-19T17:16:31.312Z",
+        "case": "all",
+        "status": "ready",
+        "rows": 94,
+        "pages": 3,
+        "totalPages": 3,
+        "hits": 98,
+        "documents": 24,
+        "complete": true,
+        "limitedToRequest": false,
+        "warnings": [],
+        "createdAt": "2026-12-19T17:16:00.172Z",
+        "readyAt": "2026-12-19T17:16:27.657Z",
+        "expiresAt": "2026-12-20T17:16:27.657Z"
+      },
+      {
+        "at": "2026-12-19T17:16:31.597Z",
+        "case": "all",
+        "verified": true,
+        "bytes": 40549,
+        "records": 94,
+        "polls": 2,
+        "expiresInHours": 24,
+        "credits": 5
+      },
+      {
+        "at": "2026-12-19T17:16:58.373Z",
+        "case": "chat",
+        "first": 5,
+        "continuation": 15,
+        "hits": 98,
+        "documents": 24,
+        "file": false
+      },
+      {
+        "at": "2026-12-19T17:17:10.611Z",
+        "case": "count",
+        "hits": 98,
+        "documents": 24,
+        "ipm": 52.165951602772246,
+        "file": false
+      },
+      {
+        "at": "2026-12-19T17:17:24.008Z",
+        "case": "small",
+        "status": "ready",
+        "rows": 5,
+        "pages": 1,
+        "totalPages": 3,
+        "hits": 98,
+        "documents": 24,
+        "complete": false,
+        "limitedToRequest": true,
+        "warnings": [],
+        "createdAt": "2026-12-19T17:17:23.331Z",
+        "readyAt": "2026-12-19T17:17:23.841Z",
+        "expiresAt": "2026-12-20T17:17:23.841Z"
+      },
+      {
+        "at": "2026-12-19T17:17:24.321Z",
+        "case": "small",
+        "verified": true,
+        "bytes": 2398,
+        "records": 5,
+        "polls": 0,
+        "expiresInHours": 24,
+        "credits": 5
       }
     ],
-    "reference": {
-      "filtered": {
-        "hits": 428,
-        "texts": 154,
-        "subcorpusWords": 11125843
-      },
-      "parallel": {
-        "hits": 921,
-        "texts": 132
-      },
-      "export": {
+    "connectedClient": {
+      "at": "2026-12-19 17:18:19 UTC",
+      "ok": true,
+      "returned": 5,
+      "credits": 5,
+      "canContinue": true,
+      "stats": {
         "hits": 98,
         "texts": 24,
-        "subcorpusWords": 1878620
+        "subcorpusWords": 1878620,
+        "ipm": 52.165951602772246
       },
-      "syntaxCount": {
-        "hits": 749,
-        "texts": 189
-      }
+      "file": false,
+      "note": "This existing session exposed the earlier 23 tools. A connected five-example lookup worked. All 26 are reported active in the publisher dashboard."
     }
   },
   "history": [
@@ -744,6 +709,34 @@
         "upstreamTimeouts": 7
       },
       "followUp": "Slow RNC responses exceeded the 22 second page deadline. Version 16 gives browser export pages 75 seconds, has a standalone query form and keeps the same MCP definitions."
+    },
+    {
+      "version": 16,
+      "deployedAt": "2026-12-19T13:42:55.138579Z",
+      "bundleSha256": "3b20e39ea97a3e83b8474dd559c9148ca37bd89d06dca3fa6c98cba52ceab164",
+      "change": "Standalone export form and bounded waits for cold concordance pages. No retries. Same MCP catalog as version 15.",
+      "tools": 24,
+      "openAiPublished": 23,
+      "workerTests": 44
+    },
+    {
+      "version": 17,
+      "deployedAt": "2026-12-19T17:08:15.474283Z",
+      "bundleSha256": "3c8f8b3dbd68616d380bafa90b14c6230621ec18f1eee452f2df4a8727929b14",
+      "change": "First in-chat CSV release with temporary SQLite storage, statistics and status.",
+      "tools": 26,
+      "openAiPublished": 26,
+      "serverInstructions": "Further review",
+      "workerTests": 55,
+      "initialLiveChecks": {
+        "outboundAttempts": 9,
+        "numberedSample": 21,
+        "allRows": 94,
+        "allHits": 98,
+        "parallelRows": 5,
+        "parallelStatus": "partial"
+      },
+      "followUp": "A complete five-row PARA sample was labelled partial because some source documents did not include every hit. Version 18 separates requested sample size from exhaustive coverage, retaining warnings."
     }
   ],
   "numericBaseline": {
@@ -1531,5 +1524,653 @@
         }
       }
     ]
+  },
+  "contextBaseline": {
+    "description": "Historical acceptance of version 16, including old browser link behavior. For current chat CSV checks see live.",
+    "live": {
+      "version": 16,
+      "startedAt": "2026-12-19T13:43:14.131Z",
+      "endedAt": "2026-12-19T13:45:14.773Z",
+      "healthHttp": 200,
+      "pages": [
+        {
+          "path": "/",
+          "http": 200,
+          "sha256": "69f55bb01c68d192c7582be33718d16aeab28a2295f36b4697475b0590ce98f0"
+        },
+        {
+          "path": "/terms",
+          "http": 200,
+          "sha256": "01ea0e7d1f2d033be9b8353a1d740bab7c08db0b596e3265ed3ff64a83ca7dfd"
+        },
+        {
+          "path": "/privacy",
+          "http": 200,
+          "sha256": "15764bf2ac74a7d6b9b51d46b1116be1d58af3aec369826cbca5f0904fa97d87"
+        },
+        {
+          "path": "/support",
+          "http": 200,
+          "sha256": "929d1f9fc3bb6660d9464c25a963bb09b667fcfd22b75e1c539a63ade3ff0dca"
+        },
+        {
+          "path": "/export",
+          "http": 200,
+          "sha256": "ca2fab8decacf710586fe22425d2caa3c4ccb8458ff007f61600b3da0e5a759c"
+        },
+        {
+          "path": "/export.js",
+          "http": 200,
+          "sha256": "af08cc376a727fb24a560a576c3476fc5dec43a01e5d917d5e2c8218c3e78c7e"
+        },
+        {
+          "path": "/export-data.js",
+          "http": 200,
+          "sha256": "92c91590fbac37cb74f9f1ee8fc07755d6871fab9d3dcbc4924b4a9f1e037e1c"
+        },
+        {
+          "path": "/export-form.js",
+          "http": 200,
+          "sha256": "b8c61f4669512f84d0141ed4e84e44f39e4a61961f431e4ae617ed896ba375f0"
+        },
+        {
+          "path": "/export.css",
+          "http": 200,
+          "sha256": "5f325ddae84a5b367e427c6f5e79cfca658939a452056d799dad0609829f52c4"
+        }
+      ],
+      "homepageRepositoryLink": true,
+      "discoveryHttp": 200,
+      "toolsListed": 24,
+      "verifiedAgainstPreviousDefinitions": 20,
+      "quotaExhaustedForTesting": false,
+      "publicApiAttemptsInReplay": 10,
+      "smokeCasesPassed": 13,
+      "inputs": {
+        "filtered": {
+          "corpus": {
+            "type": "MAIN"
+          },
+          "words": [
+            {
+              "lemma": "книга",
+              "grammar": [
+                "S",
+                "gen",
+                "pl"
+              ]
+            }
+          ],
+          "metadata": {
+            "category": "художественная",
+            "genre": "фантастика"
+          }
+        },
+        "parallel": {
+          "corpus": {
+            "type": "PARA",
+            "lang": "eng"
+          },
+          "words": [
+            {
+              "lemma": "кот"
+            }
+          ],
+          "foreignWords": [
+            {
+              "lemma": "cat"
+            }
+          ]
+        },
+        "export": {
+          "corpus": {
+            "type": "MAIN"
+          },
+          "words": [
+            {
+              "lemma": "книга",
+              "grammar": [
+                "S",
+                "gen",
+                "pl"
+              ]
+            }
+          ],
+          "metadata": {
+            "category": "художественная",
+            "genre": "фантастика",
+            "yearFrom": 2000,
+            "yearTo": 2009
+          }
+        },
+        "syntaxCount": {
+          "corpus": {
+            "type": "SYNTAX"
+          },
+          "lemma": "книга"
+        },
+        "syntaxContexts": {
+          "corpus": {
+            "type": "SYNTAX"
+          },
+          "words": [
+            {
+              "lemma": "книга"
+            }
+          ]
+        }
+      },
+      "caseNotes": "Count and preview use filtered. Parallel preview and single-page export use parallel. The three-page export uses export. SYNTAX count uses syntaxCount. syntaxContexts is a local header fixture only. Export row, document and hit totals are cumulative. No text, titles, author names, document IDs or continuation tokens retained.",
+      "cases": [
+        {
+          "name": "getHealth",
+          "at": "2026-12-19T13:43:17.339Z",
+          "result": {
+            "available": 1,
+            "declaredCorpora": 24,
+            "sharedDailyAttempts": 1000
+          }
+        },
+        {
+          "name": "exportContexts",
+          "at": "2026-12-19T13:43:17.398Z",
+          "corpus": {
+            "type": "MAIN"
+          },
+          "started": false,
+          "formats": [
+            "CSV",
+            "JSONL"
+          ],
+          "fragmentVerified": true
+        },
+        {
+          "name": "export/page",
+          "at": "2026-12-19T13:43:18.271Z",
+          "corpus": {
+            "type": "MAIN"
+          },
+          "page": 0,
+          "size": 10,
+          "rows": 35,
+          "docs": 10,
+          "hits": 35,
+          "expected": {
+            "hits": 98,
+            "texts": 24,
+            "subcorpusWords": 1878620,
+            "ipm": 52.165951602772246
+          },
+          "pages": 3,
+          "complete": false,
+          "done": false,
+          "underfilled": 0,
+          "unknown": 0,
+          "unreadable": 0,
+          "formatsChecked": [
+            "CSV",
+            "JSONL"
+          ],
+          "warnings": 0
+        },
+        {
+          "name": "export/page",
+          "at": "2026-12-19T13:43:31.081Z",
+          "corpus": {
+            "type": "MAIN"
+          },
+          "page": 1,
+          "size": 10,
+          "rows": 76,
+          "docs": 20,
+          "hits": 79,
+          "expected": {
+            "hits": 98,
+            "texts": 24,
+            "subcorpusWords": 1878620,
+            "ipm": 52.165951602772246
+          },
+          "pages": 3,
+          "complete": false,
+          "done": false,
+          "underfilled": 0,
+          "unknown": 0,
+          "unreadable": 0,
+          "formatsChecked": [
+            "CSV",
+            "JSONL"
+          ],
+          "warnings": 0
+        },
+        {
+          "name": "export/page",
+          "at": "2026-12-19T13:43:43.880Z",
+          "corpus": {
+            "type": "MAIN"
+          },
+          "page": 2,
+          "size": 10,
+          "rows": 94,
+          "docs": 24,
+          "hits": 98,
+          "expected": {
+            "hits": 98,
+            "texts": 24,
+            "subcorpusWords": 1878620,
+            "ipm": 52.165951602772246
+          },
+          "pages": 3,
+          "complete": true,
+          "done": true,
+          "underfilled": 0,
+          "unknown": 0,
+          "unreadable": 0,
+          "formatsChecked": [
+            "CSV",
+            "JSONL"
+          ],
+          "warnings": 0
+        },
+        {
+          "name": "exportContexts",
+          "at": "2026-12-19T13:43:43.947Z",
+          "corpus": {
+            "type": "PARA",
+            "lang": "eng"
+          },
+          "started": false,
+          "formats": [
+            "CSV",
+            "JSONL"
+          ],
+          "fragmentVerified": true
+        },
+        {
+          "name": "export/page",
+          "at": "2026-12-19T13:43:56.662Z",
+          "corpus": {
+            "type": "PARA",
+            "lang": "eng"
+          },
+          "page": 0,
+          "size": 1,
+          "rows": 1,
+          "docs": 1,
+          "hits": 1,
+          "expected": {
+            "hits": 921,
+            "texts": 132,
+            "corpusWords": 52036252
+          },
+          "pages": 132,
+          "complete": false,
+          "done": false,
+          "underfilled": 0,
+          "unknown": 0,
+          "unreadable": 0,
+          "formatsChecked": [
+            "CSV",
+            "JSONL"
+          ],
+          "warnings": 0
+        },
+        {
+          "name": "countFiltered",
+          "at": "2026-12-19T13:44:09.821Z",
+          "result": {
+            "hits": 428,
+            "texts": 154,
+            "subcorpusWords": 11125843,
+            "ipm": 38.46899511344893
+          },
+          "reference": true
+        },
+        {
+          "name": "getContexts",
+          "at": "2026-12-19T13:44:22.959Z",
+          "corpus": {
+            "type": "MAIN"
+          },
+          "range": [
+            1,
+            5
+          ],
+          "returned": 5,
+          "distinct": 5,
+          "stats": {
+            "hits": 428,
+            "texts": 154,
+            "subcorpusWords": 11125843,
+            "ipm": 38.46899511344893
+          },
+          "credits": {
+            "authors": 5,
+            "titles": 5,
+            "years": 5
+          },
+          "continuation": true
+        },
+        {
+          "name": "getContexts",
+          "at": "2026-12-19T13:44:36.248Z",
+          "corpus": {
+            "type": "MAIN"
+          },
+          "range": [
+            6,
+            20
+          ],
+          "returned": 15,
+          "distinct": 20,
+          "stats": {
+            "hits": 428,
+            "texts": 154,
+            "subcorpusWords": 11125843,
+            "ipm": 38.46899511344893
+          },
+          "credits": {
+            "authors": 15,
+            "titles": 15,
+            "years": 15
+          },
+          "continuation": false
+        },
+        {
+          "name": "getParallelContexts",
+          "at": "2026-12-19T13:44:48.882Z",
+          "corpus": {
+            "type": "PARA",
+            "lang": "eng"
+          },
+          "range": [
+            1,
+            5
+          ],
+          "returned": 5,
+          "distinct": 5,
+          "stats": {
+            "hits": 921,
+            "texts": 132,
+            "corpusWords": 52036252
+          },
+          "credits": {
+            "authors": 5,
+            "titles": 5,
+            "years": 5,
+            "translations": 5,
+            "translators": 5,
+            "paired": 5
+          },
+          "continuation": true
+        },
+        {
+          "name": "getParallelContexts",
+          "at": "2026-12-19T13:45:02.818Z",
+          "corpus": {
+            "type": "PARA",
+            "lang": "eng"
+          },
+          "range": [
+            6,
+            20
+          ],
+          "returned": 15,
+          "distinct": 20,
+          "stats": {
+            "hits": 921,
+            "texts": 132,
+            "corpusWords": 52036252
+          },
+          "credits": {
+            "authors": 15,
+            "titles": 15,
+            "years": 15,
+            "translations": 15,
+            "translators": 15,
+            "paired": 15
+          },
+          "continuation": false
+        },
+        {
+          "name": "countLemma",
+          "at": "2026-12-19T13:45:14.771Z",
+          "corpus": "SYNTAX",
+          "result": {
+            "hits": 749,
+            "texts": 189,
+            "denominatorWords": 1595659,
+            "ipm": 469.3985369054416
+          },
+          "reference": true
+        }
+      ],
+      "reference": {
+        "filtered": {
+          "hits": 428,
+          "texts": 154,
+          "subcorpusWords": 11125843
+        },
+        "parallel": {
+          "hits": 921,
+          "texts": 132
+        },
+        "export": {
+          "hits": 98,
+          "texts": 24,
+          "subcorpusWords": 1878620
+        },
+        "syntaxCount": {
+          "hits": 749,
+          "texts": 189
+        }
+      }
+    },
+    "mcp": {
+      "packageVersion": "3.1.1",
+      "tools": [
+        "getCorpusStats",
+        "countWordForm",
+        "countLemma",
+        "getCorpusStatsDetails",
+        "countByPartOfSpeech",
+        "getLemmaDateStats",
+        "getHealth",
+        "getCorpusConfig",
+        "listCorpusAttributes",
+        "getCorpusAttribute",
+        "getLexGrammSearchForm",
+        "getParallelSearchForm",
+        "searchLexGramm",
+        "searchParallel",
+        "getQueryStatistics",
+        "getYearlyDistribution",
+        "getWordPortrait",
+        "getWordPortraitDetails",
+        "compareWordSketches",
+        "batchCount",
+        "countFiltered",
+        "getContexts",
+        "getParallelContexts",
+        "exportContexts"
+      ],
+      "corpora": 24,
+      "mainOnly": [
+        "countByPartOfSpeech",
+        "getLemmaDateStats",
+        "getCorpusAttribute",
+        "getQueryStatistics",
+        "getYearlyDistribution",
+        "getWordPortrait",
+        "getWordPortraitDetails",
+        "compareWordSketches"
+      ],
+      "originalThreeDescriptionsAndSchemasUnchanged": true,
+      "openAiScan": {
+        "date": "2026-12-19",
+        "verifiedAt": "2026-12-19T13:34:09Z",
+        "workerVersionAtScan": 15,
+        "definitionsUnchangedOnVersion16": true,
+        "published": 23,
+        "added": 3,
+        "addedTools": [
+          "countFiltered",
+          "getContexts",
+          "getParallelContexts"
+        ],
+        "findings": 1,
+        "unpublished": [
+          {
+            "name": "exportContexts",
+            "reason": "OpenAI requires further review before publication."
+          }
+        ],
+        "manualReviewRequested": false,
+        "packageResubmitted": false
+      },
+      "parallelOnly": [
+        "getParallelSearchForm",
+        "searchParallel",
+        "getParallelContexts"
+      ],
+      "originalSixDefinitionsUnchanged": true,
+      "batchMaximum": 3,
+      "originalTwentyDefinitionsUnchanged": true,
+      "listingUpdate": "Package 3.1.1 remains live. The revised description, logo and research skill are outside this release.",
+      "contexts": {
+        "initialMax": 5,
+        "continuationMax": 15,
+        "continuations": 1,
+        "positionsPerLanguage": 5,
+        "distanceBounds": [
+          -100,
+          100
+        ]
+      },
+      "websiteExport": {
+        "path": "/export",
+        "formats": [
+          "CSV",
+          "JSONL"
+        ],
+        "report": "JSON",
+        "resume": "IndexedDB in the same browser profile and query link",
+        "docsPerPage": [
+          1,
+          5,
+          10,
+          20,
+          50
+        ],
+        "defaultDocsPerPage": 10,
+        "requestedSnippetsPerDoc": 50,
+        "automaticRetries": 0,
+        "completeOnlyIfReconciled": true
+      }
+    },
+    "workerTests": {
+      "node": "22.16.0",
+      "wrangler": "4.144.0",
+      "upstream": "mock",
+      "passed": 44,
+      "failed": 0,
+      "skipped": 0,
+      "remainingAfter64": 936,
+      "concurrency": {
+        "alreadyUsed": 936,
+        "simultaneousRequests": 80,
+        "forwarded": 64,
+        "rejectedWith429": 16,
+        "simulatedSourceStatus": 500,
+        "finalUsed": 1000
+      },
+      "standaloneQuotaTests": 3,
+      "productionCompatibilityDate": "2026-08-29",
+      "emulatorCompatibilityDate": "2026-08-06",
+      "mixedConcurrency": {
+        "alreadyUsed": 986,
+        "simultaneousCalls": 25,
+        "forwarded": 14,
+        "finalUsed": 1000
+      },
+      "at999": {
+        "batchItems": 2,
+        "forwarded": 1,
+        "remainingItemsRejected": 1,
+        "status": 429
+      },
+      "tests": [
+        "counts preserve zero and safe integers; missing/null/invalid values never become zero",
+        "stats use only vals and counts use only queryStats/corpusStats, never excerpts or breakdowns",
+        "all 24 corpora, optional assigned PARA language, bounded literal items and closed schemas",
+        "source requests have fixed paths/origin, exact form versus lemma fields and one bounded page",
+        "dates count intersecting groups once per year, skip gaps and suppress incomplete or invalid counts",
+        "source failures expose fixed codes and HTTP status without response contents",
+        "the 1,000-attempt release keeps the existing object and the slots already spent at the old cap",
+        "actual SQLite reservations are globally bounded, durable across instances, reset at UTC and resist clock rollback",
+        "website query builder and MCP agree on supported codes, filters and link fragments",
+        "invalid inputs do not produce a browser query or send a request",
+        "closed schemas accept up to five positions and reject malformed queries before quota",
+        "filtered counts combine AND, OR, syntax, direction and metadata, using only the reported denominator",
+        "five plus fifteen unique numbered contexts, bounded shorter requests and a changed result guard",
+        "parallel pairs stay in the same aligned group, respect language and translation credits",
+        "missing citations, exact zero, shortened previews, and full export of the original snippet",
+        "browser export URL contains only the validated query in a fragment, no outbound request",
+        "export walks past 20 rows, survives a restart and flags source omissions, caps and drift",
+        "CSV escapes formulas, quotes and line breaks. JSONL preserves values and multiple matches",
+        "identification headers on each path, including SYNTAX GET, PARA and each export page",
+        "an unresponsive transport cannot hang preview or export and costs only one attempt",
+        "mixed export and searches cannot spend an extra attempt at the boundary",
+        "MCP and same-origin downloads work through the actual Worker and the same SQLite budget",
+        "the public catalog separates context operations and closes both raw access paths",
+        "the aggregate search mode sends structured filters and returns only approved numeric fields",
+        "the enabled flag adds only the allowlist and leaves old aggregate results intact",
+        "larger research bodies are opt-in and graph limits apply before a reservation",
+        "local native rejection leaves the shared 1,000-attempt allowance available",
+        "keep the 20 statistics tools intact through the SDK and the SQLite object",
+        "restricted inputs reject private metadata, redirects, raw result types, expressions and oversize batches before spending",
+        "fixed paths, signed distance, literal words and ordered bilingual constraints",
+        "subcorpus IPM never falls back to corpus volume and a real zero is preserved",
+        "date policies retain gaps, partial years and exact zero without multiplying requests",
+        "category and sketch results expose only allowlisted counts and numeric comparisons",
+        "a batch crossing 1,000 reports just the completed item and never makes request 1,001",
+        "a source 429 pauses mixed tools after the failing item, never charging a skipped item",
+        "concurrent mixed batches and research tools cannot exceed the same daily budget",
+        "real Worker/SQLite DO: initialize and discover without spending attempts, then numeric-only results",
+        "all declared corpora route to fixed RNC stats; lemma uses lex, PARA language preserved",
+        "native routes, batch calls, invalid arguments, wrong headers and notifications cannot spend upstream budget",
+        "SYNTAX counts select GET directly and retain numeric fields, headers and the one-attempt rule",
+        "public numeric tools drop excerpts, arbitrary group labels, source queries and personal metadata",
+        "upstream 429 pauses the live instance without a second attempt, discovery stays available",
+        "80 concurrent calls at 936 used stop at 1,000 attempts, including failed source requests",
+        "missing token and disabled service fail closed without contacting RNC"
+      ],
+      "sourcePatchFilesChecked": 20,
+      "standaloneSampleChecks": 24,
+      "patchReplayFilesMatched": 36,
+      "contextsPatchSha256": "ce9c074c70ddea09bac143192ec3fee54546a4a0e2de5cf1d03ce8ec7805b973",
+      "browserFixture": {
+        "rows": 21,
+        "pages": 3,
+        "resumedAfterRows": 20,
+        "downloadEvents": [
+          "CSV",
+          "JSONL",
+          "coverage report"
+        ],
+        "standaloneFormChecks": [
+          "invalid empty input",
+          "parallel pair",
+          "editing",
+          "metadata sample",
+          "first page",
+          "restore after reload"
+        ]
+      },
+      "headers": {
+        "catalogTools": 24,
+        "interceptedRequests": 35,
+        "networkCalls": 0
+      }
+    }
   }
 }
