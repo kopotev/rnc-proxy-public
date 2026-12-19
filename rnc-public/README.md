@@ -1,58 +1,87 @@
 # RNC Public for ChatGPT
 
-[Overview](https://rnc-public-api-free.rnc-public-free.workers.dev/) · [Support](https://rnc-public-api-free.rnc-public-free.workers.dev/support) · [Privacy](https://rnc-public-api-free.rnc-public-free.workers.dev/privacy) · [Terms](https://rnc-public-api-free.rnc-public-free.workers.dev/terms)
+[Use in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6b14725a92fc8191885b7e55d076f861) · [Website](https://rnc-public-api-free.rnc-public-free.workers.dev/) · [Support](https://rnc-public-api-free.rnc-public-free.workers.dev/support) · [Privacy](https://rnc-public-api-free.rnc-public-free.workers.dev/privacy) · [Terms](https://rnc-public-api-free.rnc-public-free.workers.dev/terms)
 
-RNC Public returns live aggregate numbers from the [Russian National Corpus API](https://ruscorpora.github.io/public-api/). It covers 24 corpus codes. For the parallel corpus (`PARA`), a request can also specify a supported three-letter language code. Available data depend on the corpus.
+[Руководство по 20 инструментам](TOOLS_RU.md) · [Проверка с коллегами и обратная связь](PILOT_RU.md) · [Verified requests and results](release-state.json)
 
-| MCP tool | Example input | Result when available |
-| --- | --- | --- |
-| `getCorpusStats` | `{"corpus":{"type":"MAIN"}}` | Totals for texts, sentences and word tokens |
-| `countWordForm` | `{"corpus":{"type":"MAIN"},"word":"книги"}` | Occurrences of one word form, matching texts and frequency per million words |
-| `countLemma` | `{"corpus":{"type":"MAIN"},"lemma":"книга"}` | Occurrences of one lemma, matching texts and frequency per million words |
+RNC Public is an independent integration with the [Russian National Corpus API](https://ruscorpora.ru/api/v1/openapi.json). The public endpoint is `https://rnc-public-api-free.rnc-public-free.workers.dev/mcp` (Streamable HTTP, POST). No user key or login is required. The source lists 24 corpus codes. Available data vary by corpus. Use an assigned ISO 639-3 code for the foreign language of PARA, such as `eng`. Other corpora do not take a language code.
 
-| `getCorpusStatsDetails` | `{"corpus":{"type":"MAIN"}}` | Totals and any breakdown by disambiguation type. Groups can overlap. |
-| `countByPartOfSpeech` | `{"corpus":{"type":"MAIN"},"term":"печь","match":"lemma","partOfSpeech":"S"}` | Counts for a lemma or form with an S, V, A or ADV restriction. MAIN only. |
-| `getLemmaDateStats` | `{"corpus":{"type":"MAIN"},"lemma":"книга","partOfSpeech":"S","yearFrom":2000,"yearTo":2002}` | Creation-date counts from the RNC Word Portrait. MAIN only, up to 25 consecutive years. |
+## Release of 19 December 2026
 
-The date tool makes a single Word Portrait request. It selects the requested years locally. Each multi-year source group counts once in each overlapping year. **Never add those years together.** Where the source omits hit counts in part of a year, `groupsWithoutHits` gives the number of such groups and `minimumHits` is a lower bound. The tool omits a full count and IPM for incomplete years. Missing years remain unknown.
+**Worker version 14** serves 100% of public traffic on Workers Free. The OpenAI hosted MCP scan showed all **20 tools published and no findings** at 12:01 UTC. The ChatGPT package remains 3.1.1. All six earlier definitions matched the pre-deployment catalog. The [automated MCP check](https://developers.openai.com/plugins/deploy/app-review#continuous-review-and-tool-updates) is separate from changing the package. The existing listing still has an old warning about lexical search in SYNTAX. The [support page](https://rnc-public-api-free.rnc-public-free.workers.dev/support) explains the fix.
 
-[Проверка с коллегами и обратная связь](PILOT_RU.md) includes sample prompts. Use public examples only in GitHub issues. The [support page](https://rnc-public-api-free.rnc-public-free.workers.dev/support) provides a private contact option.
+The service returns numbers under controlled field, category and relation labels. No excerpts, concordances, personal metadata, raw API results, stored jobs, arbitrary URLs or downloads are exposed. A missing value or a source failure is not evidence of zero.
 
-The public endpoint is `https://rnc-public-api-free.rnc-public-free.workers.dev/mcp` (Streamable HTTP, POST). The tools return numbers only. Corpus examples, batch searches, stored jobs and downloads are outside this service. A missing statistic or a source error leaves the result unknown.
+### Corpus totals and counts
 
-## Shared daily limit
+| Tool | Purpose and limits |
+| --- | --- |
+| `getCorpusStats` | Texts, sentences and word tokens where reported |
+| `getCorpusStatsDetails` | Totals and any disambiguation breakdown. Groups may overlap |
+| `countWordForm` | One literal word form using the RNC form field |
+| `countLemma` | One literal lemma using the RNC lex field |
+| `countByPartOfSpeech` | MAIN only. Restrict a lemma or form to S, V, A or ADV |
+| `batchCount` | Compare two or three distinct lemma or form queries in one corpus, in order |
+| `searchLexGramm` | One tagged item or two positions with a signed distance of −10 to 10 words |
+| `searchParallel` | One foreign and one Russian item in aligned PARA texts. No inferred translation or per-language IPM |
+| `getQueryStatistics` | MAIN only. Filter one item by an overlapping range of creation years, a fiction genre, or both |
 
-**1,000 attempts per UTC day** cover all users and all six tools together. Each lookup that proceeds to the RNC reserves a single attempt. If the RNC returns HTTP 429 the active instance pauses new requests for the indicated interval, up to 24 hours, with a default of 60 seconds. Calls stopped by this pause use no further attempts. A source error or timeout uses the reservation. The Worker makes no automatic retries. Initialization, tool discovery and locally rejected inputs cost zero RNC attempts.
+A simple count uses the returned corpus volume for occurrences per million tokens (IPM). A filtered count uses only the reported subcorpus size. If that denominator is missing or zero, IPM is omitted. For example, the lemma `книга` in MAIN texts dated 2000–2002 returned 13,939 hits in 30,239,321 subcorpus tokens, or about 460.96 per million.
 
-When the budget runs out, the Worker returns HTTP 429 with `DAILY_LIMIT_REACHED`, a UTC reset time and a `Retry-After` header. The next day begins at **00:00 UTC**. The first request of the new day starts a fresh count. The counter stores the day and usage, with no search terms or source results.
+### Word Portrait in MAIN
 
-This project limit counts outbound RNC attempts. Incoming requests and the counter also have separate [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) and [Durable Objects Free](https://developers.cloudflare.com/durable-objects/platform/pricing/) limits. A busy service or an upstream outage can make a lookup unavailable earlier.
+| Tool | Purpose and limits |
+| --- | --- |
+| `getLemmaDateStats` | Up to 25 consecutive years, counting each group in every overlapping year |
+| `getYearlyDistribution` | Up to 250 years in a single Word Portrait request. Select `exact` for single-year dates or `intersect` for overlapping intervals |
+| `getWordPortrait` | Source frequency per million and frequency category where available |
+| `getWordPortraitDetails` | Numeric breakdown by `pri_cat`, `sphere` or `genre_fi`. Groups can overlap |
+| `compareWordSketches` | Two lemmas with the same part of speech. Sketch hits and relation sample sizes. A supplied collocate is matched locally within the returned sample |
 
-## Release verified on 19 December 2026
+**Do not sum overlapping years.** A year with incomplete counts can have a lower bound (`minimumHits`), with no full count or IPM. Missing years remain unknown. The source for these series is the Word Portrait, whose scope can differ from a direct concordance count. A missing collocate in a sketch sample does not establish zero occurrences.
 
-The active Worker is **version 13**. OpenAI’s MCP scan listed all six tools as **Published** with no findings. The ChatGPT plugin package remains at 3.1.1. The input schemas, descriptions and annotations for the original three tools are unchanged. The [live results](release-state.json) cover eight checks across the six tools. All 21 Worker tests passed locally, including concurrency at the daily limit, missing statistics and a simulated upstream HTTP 429.
+### Field codes and availability
 
-The [statistics patch](public-statistics.patch) applies after the [homepage link patch](homepage.patch) on top of the original [quota patch](quota-1000.patch). The privacy page now explains the part-of-speech option and how creation dates and SYNTAX queries are handled. Each of these changes runs in the same dedicated Workers Free account.
+| Tool | Purpose and limits |
+| --- | --- |
+| `getHealth` | Local service status and declared limits. Does not check source credentials or reveal remaining quota |
+| `getCorpusConfig` | Recognized settings and supported Word Portrait features advertised by the RNC |
+| `listCorpusAttributes` | Recognized field names, source field count and fields with a reported statistics flag |
+| `getCorpusAttribute` | Known MAIN options for `gr`, `syntax`, `genre_fi` or `pri_cat` |
+| `getLexGrammSearchForm` | Recognized lexical fields and distance bounds in the source form |
+| `getParallelSearchForm` | Recognized fields for each side of the bilingual PARA form |
 
-### Earlier changes on the same day
+A value of 1 in an option map records presence. A source form may advertise more fields or a wider distance range than the public search supports. Use [the recorded requests](release-state.json) for examples of supported inputs.
 
-Worker version 10 replaced version 8. The only change in the executable bundle was the daily limit, raised from 64 to 1,000. The counter kept its namespace and identity, so earlier attempts on the same UTC day still count. The overview, support and terms pages now state the new limit. The ChatGPT package stayed at 3.1.1. The tool names, descriptions, annotations and schemas stayed the same.
+## Shared allowance
 
-At version 10, all 17 Worker tests passed with a simulated RNC endpoint. With 936 attempts already used, 80 concurrent calls resulted in 64 upstream requests and 16 HTTP 429 responses. The simulated upstream returned HTTP 500, so this also verified that failed attempts counted. The live checks compared the active code and static files against the tested build and used one post-release corpus statistics call. See [release-state.json](release-state.json) for the recorded checks and hashes.
+All users and tools share **1,000 RNC API attempts per UTC day**. Discovery, local health checks, rejected arguments and requests blocked during a source cooldown use no RNC attempts. Most lookups use one. Batch comparisons charge each item immediately before sending it, up to three. A failure stops the sequence. `completed` can contain the earlier results and `failedIndex` is zero-based. Do not retry completed items.
 
-Version 11 added the [project link](https://github.com/kopotev/rnc-proxy-public) to the homepage. The live check verifies this link.
+Failed and timed-out upstream requests consume attempts. There is no automatic retry. A source 429 pauses the live object for the specified interval or 60 seconds by default. Local exhaustion returns HTTP 429 with `DAILY_LIMIT_REACHED` and the UTC reset. [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) and [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) have separate usage limits.
 
-**SYNTAX fixed in version 12.** Both lexical tools now use the documented GET query directly in SYNTAX. The earlier POST request returned HTTP 500. The live checks found 749 occurrences of the lemma *книга* in 189 texts and 207 occurrences of the surface form *книги* in 103 texts. The [ChatGPT listing](https://chatgpt.com/plugins/plugin_asdk_app_6b14725a92fc8191885b7e55d076f861) still carries the earlier warning until the package description is updated. The [support page](https://rnc-public-api-free.rnc-public-free.workers.dev/support) explains the change.
+## Verification
 
-## Repeat the checks
-
-Use Node.js 22.16.0 from the repository root. Both commands use built-in Node modules.
+Run the following from the repository root with Node.js 22.16.0. These commands do not call the RNC.
 
 ```sh
 node --test rnc-public/quota.test.mjs
+node rnc-public/verify-samples.mjs
 node rnc-public/verify-live.mjs
 ```
 
-The first command runs three offline tests. It tests a [snapshot of the reservation and reset functions](quota.mjs) with an in-memory SQLite database. The second reads the overview, support and terms pages, the health endpoint and the MCP catalog. It never calls a corpus tool. It checks the advertised policy and tool list. It cannot measure the remaining shared quota.
+The first command tests the quota logic using local SQLite. The second checks the recorded numeric outputs and denominators. The third reads the four live pages, health response and MCP definitions. It does not measure remaining capacity.
 
-The [release patch](quota-1000.patch) records the changes to the Worker source, its regression tests and the three pages relative to the version 8 source tree. The full Worker suite uses that separate tree and local fixtures. This directory contains release evidence and standalone checks. The repository's root `wrangler.jsonc` and deploy script target the separate MyGPT service.
+An optional `node rnc-public/verify-samples.mjs --live` replays the 24 examples. **This costs up to 24 RNC attempts** and stops on the first failure or difference. Source updates can change reference numbers. Never run this loop as a scheduled health check.
+
+The release passed 30 Worker tests with simulated upstream responses and 3 independent quota tests. The live replay covered all 20 tools in 24 cases. Eight earlier cases matched their previous results. Four new count comparisons matched independent checks. The concurrency test admitted exactly 64 of 80 simultaneous attempts after 936 had been spent. A separate mixed-batch test allowed exactly 14 more attempts after 986. Only local tests filled the budget.
+
+## Source changes
+
+The patches apply to the dedicated version 8 source tree in this order.
+
+1. [Shared quota](quota-1000.patch) raised the allowance from 64 to 1,000 without resetting usage.
+2. [Website](homepage.patch) added the repository link.
+3. [Numeric statistics](public-statistics.patch) added three tools, fixed SYNTAX through the documented GET endpoint and handled missing counts and source backoff.
+4. [Research tools](research-tools.patch) adds 14 public operations, numeric response filters, quota tests, website documentation and the new regression suite.
+
+The full Worker tests use this separate source tree. The public repository contains release patches, evidence and standalone checks. The repository root's `wrangler.jsonc`, OpenAPI files and deploy script belong to a separate MyGPT service. Do not use them to deploy RNC Public.

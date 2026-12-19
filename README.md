@@ -2,7 +2,7 @@
 
 ## RNC Public for ChatGPT
 
-[RNC Public](https://rnc-public-api-free.rnc-public-free.workers.dev/) provides numeric corpus totals and single-word counts. Its MCP server offers **six read-only tools**. All users share **1,000 RNC API attempts per UTC day**. ChatGPT checks new tools individually before making them available.
+[RNC Public](https://rnc-public-api-free.rnc-public-free.workers.dev/) provides numeric searches, Word Portrait statistics and field codes through the official Russian National Corpus API. **20 read-only tools** are published in [ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6b14725a92fc8191885b7e55d076f861). They share **1,000 RNC API attempts per UTC day**. Each batch item sent to the source counts separately. See the [Russian guide to all 20 tools](rnc-public/TOOLS_RU.md).
 
 [Tools, limits and checks](rnc-public/README.md) · [Verified release](rnc-public/release-state.json) · [Проверка с коллегами и обратная связь](rnc-public/PILOT_RU.md)
 

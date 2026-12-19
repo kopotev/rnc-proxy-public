@@ -1,0 +1,925 @@
+diff --git a/public-pages/index.html b/public-pages/index.html
+--- a/public-pages/index.html
++++ b/public-pages/index.html
+@@ -29,8 +29,12 @@
+       <li>Matches for one lemma, such as <q lang="ru">книга</q>.</li>
+       <li>Where available, a breakdown of corpus totals by disambiguation type.</li>
+-      <li>In MAIN, counts for a selected part of speech and creation-date statistics for a single lemma from the RNC Word Portrait.</li>
++      <li>Counts with grammar, word distance or two parallel language conditions. For example, count <q lang="ru">кот</q> next to a verb or <q>cat</q> aligned with <q lang="ru">кот</q>.</li>
++      <li>In MAIN, counts by part of speech, creation period or fiction genre. Frequency for a filtered search uses the size of that subcorpus when available.</li>
++      <li>MAIN Word Portrait frequencies, time series, text categories and comparisons of two word sketches. Portrait and search frequencies may differ.</li>
++      <li>Recognized field codes, grammatical options, search settings and a local service check. A code with value 1 records presence in the response.</li>
+     </ul>
+-    <p>New tools become available in ChatGPT after their individual checks. For creation dates, select up to 25 consecutive years. A text dated to several years contributes to each overlapping year. Do not sum annual figures. Missing figures are unknown. When only some groups report counts, <code>minimumHits</code> gives a lower bound.</p>
+-    <p>Counts can include the number of matching texts and occurrences per million words when those figures can be derived from the source. Corpus availability depends on the official RNC API. The integration returns aggregate numbers only, with no corpus excerpts or concordance lines.</p>
++    <p>New tools become available in ChatGPT after their individual checks. The short creation-date lookup covers up to 25 years. The longer Word Portrait series covers up to 250 years in one request. Select single-year dates only or include dates that overlap each year. Do not sum overlapping years. Missing figures are unknown. When only some groups report counts, <code>minimumHits</code> gives a lower bound.</p>
++    <p>Results are numbers with controlled field and category labels. Availability depends on the RNC API. The service returns no excerpts, full texts, concordance lines or downloadable data. A sketch comparison describes a sample. Absence of a collocate from that sample does not establish a zero count.</p>
++    <p>To compare two or three forms or lemmas in one corpus, request them together. Each item takes one attempt. A comparison stops at the first error. A local service check uses no RNC attempts.</p>
+ 
+     <h2>Using the integration</h2>
+diff --git a/public-pages/privacy.html b/public-pages/privacy.html
+--- a/public-pages/privacy.html
++++ b/public-pages/privacy.html
+@@ -24,6 +24,7 @@
+ 
+     <h2>ChatGPT and corpus requests</h2>
+-    <p>OpenAI processes your conversation in ChatGPT under its policies and your account settings. When ChatGPT calls the integration, it sends a tool request to the integration's Cloudflare Worker. For a lookup the Worker sends the corpus code to the Russian National Corpus (RNC) API, along with a language code if requested for the parallel corpus. For a count it also sends the single word form or lemma and, if selected, a part-of-speech code. For a creation-date breakdown, the Worker requests the RNC Word Portrait statistics for that lemma and selects the requested years locally. For lexical counts in SYNTAX, the word is included in the query string of the HTTPS request to the RNC. The integration does not forward your full chat, ChatGPT account details, or contact information to the RNC. Choose search terms you are comfortable sending to the RNC. <a href="https://openai.com/policies/">OpenAI policies</a> · <a href="https://ruscorpora.ru/page/privacy">RNC privacy policy</a></p>
+-    <p>The publisher's RNC API credential is stored as an encrypted Cloudflare Worker secret. The Worker uses the same credential for statistics and counts. The RNC API may supply corpus excerpts alongside counts. The Worker processes the response in memory and returns only aggregate numbers to ChatGPT.</p>
++    <p>OpenAI processes your conversation under its policies and your account settings. ChatGPT sends the tool arguments to the integration's Cloudflare Worker. For a lookup the Worker sends the corpus code and, for parallel searches, a language code to the Russian National Corpus (RNC) API. A lookup can include one or two literal words or lemmas, grammar or syntax tags, distance, a period, a genre, or the selected field. A batch sends each item separately, up to three in order. In SYNTAX, words and filters travel in the HTTPS query string. A lookup of available options includes the selected attribute in the URL.</p>
++    <p>A Word Portrait request sends the lemma, optional part of speech and requested type of statistics. The Worker selects years locally for a time series. A sketch comparison sends the two lemmas and part of speech. An optional collocate is matched locally. A health check does not contact the RNC. Choose terms you are comfortable sending to the RNC. The integration does not forward your full chat, ChatGPT account details or contact information. <a href="https://openai.com/policies/">OpenAI policies</a> · <a href="https://ruscorpora.ru/page/privacy">RNC privacy policy</a></p>
++    <p>The publisher's RNC API credential is stored as an encrypted Cloudflare Worker secret. The RNC API may supply excerpts or other data alongside counts. The Worker processes the response in memory and returns numbers with controlled field, category and relation labels. It does not return excerpts, document metadata about people, source links from corpus records or lists of collocates.</p>
+ 
+     <h2>Storage and hosting</h2>
+diff --git a/public-pages/support.html b/public-pages/support.html
+--- a/public-pages/support.html
++++ b/public-pages/support.html
+@@ -28,4 +28,9 @@
+ 
+     <p>A source HTTP 429 means that the RNC has asked for a pause. Wait for the indicated number of seconds before trying again. The Worker does not retry automatically. This can happen before the project reaches its daily limit.</p>
++    <p>Each item in a batch consumes one attempt when sent. A failed batch may include completed results in request order and <code>failedIndex</code> counting from zero. Do not repeat completed items. A health check only tests the public service. It does not check the RNC connection or show remaining capacity.</p>
++
++    <h2>Reading results</h2>
++    <p>For a filtered count, IPM uses the reported subcorpus size. Word Portrait statistics have a different source. Overlapping date groups can count in several years. A lower bound is not an exact result. Bilingual hits do not prove a translation. A missing item in a sketch sample does not prove absence from the corpus.</p>
++    <p>For feedback, use the support email or the <a href="https://github.com/kopotev/rnc-proxy-public/blob/main/rnc-public/PILOT_RU.md">Russian test guide</a>. GitHub issues are public. Use non-sensitive examples only.</p>
+ 
+     <h2>SYNTAX searches</h2>
+diff --git a/public-pages/terms.html b/public-pages/terms.html
+--- a/public-pages/terms.html
++++ b/public-pages/terms.html
+@@ -24,5 +24,5 @@
+ 
+     <h2>Service scope and availability</h2>
+-    <p>Use this service to retrieve numeric corpus totals and counts for individual word forms or lemmas through the official Russian National Corpus (RNC) API. The service returns no excerpts or downloads. Availability and counts depend on the upstream corpus and API. All users share a project limit of 1,000 RNC API attempts per UTC day. An attempt uses the daily quota even if it fails or times out. Do not circumvent usage limits or disrupt the service.</p>
++    <p>Use this service for numeric corpus searches, recognized field codes, Word Portrait statistics and sketch comparisons through the official Russian National Corpus (RNC) API. The service returns no excerpts or downloads. Availability and counts depend on the corpus and API. All users share a project limit of 1,000 RNC API attempts per UTC day. Each outbound request counts, including failed requests and timeouts. A batch uses up to three attempts, one per item. The local service check uses none. Do not circumvent usage limits or disrupt the service.</p>
+ 
+     <h2>Use and citation of results</h2>
+diff --git a/src/budget.js b/src/budget.js
+--- a/src/budget.js
++++ b/src/budget.js
+@@ -91,6 +91,15 @@
+     catch { /* Fail closed before reservation. */ }
+     if (!operation) return Response.json({code: "INVALID_ARGUMENTS"}, {status: 400});
++    // getHealth is a local MCP operation, never an upstream budget request.
++    if (operation.name==="getHealth") return Response.json({code:"INVALID_ARGUMENTS"},{status:400});
++    const completed=[];
+     try {
+       const admitAttempt = () => {
++        const remaining = Math.ceil((this.pauseUntil - Date.now()) / 1000);
++        if (remaining > 0) {
++          const paused = new PublicError("SOURCE_HTTP_ERROR",502,429);
++          paused.retryAfterSeconds=remaining;
++          throw paused;
++        }
+         if (!reserveAttempt(this.sql)) throw new PublicError("DAILY_LIMIT_REACHED", 429);
+       };
+@@ -103,18 +112,24 @@
+         return Response.json({data: this.env.PUBLIC_NATIVE_API === "aggregates" ? projectSearchStatistics(data) : data});
+       }
+-      // One in-memory backoff across the public tools. Do not spend a slot
+-      // or retry a search while the source has asked this instance to wait.
+-      const remaining = Math.ceil((this.pauseUntil - Date.now()) / 1000);
+-      if (remaining > 0) {
+-        return Response.json({code:"SOURCE_HTTP_ERROR", upstreamStatus:429, retryAfterSeconds:remaining}, {status:502});
++      if (operation.name==="batchCount") {
++        // Admit each item independently immediately before fetch. No speculative
++        // reservations, parallel requests or retries. Failures stop the loop.
++        const {corpus,queries}=operation.arguments;
++        for (const {match,term} of queries) {
++          const item=match==="lemma"
++            ? {name:"countLemma",arguments:{corpus,lemma:term}}
++            : {name:"countWordForm",arguments:{corpus,word:term}};
++          completed.push(await fetchAggregates(item,token,{beforeFetch:admitAttempt}));
++        }
++        return Response.json({items:completed});
+       }
+-      admitAttempt();
+-      return Response.json(await fetchAggregates(operation, token));
++      return Response.json(await fetchAggregates(operation,token,{beforeFetch:admitAttempt}));
+     } catch (error) {
+       if (!(error instanceof PublicError) && !(error instanceof RncError)) {
+         return Response.json({code: "SERVICE_UNAVAILABLE"}, {status: 503});
+       }
++      const partial=completed.length ? {completed,failedIndex:completed.length} : {};
+       if (error.code === "DAILY_LIMIT_REACHED") {
+-        return Response.json({code: error.code, resetAt: nextReset()}, {status: error.status});
++        return Response.json({code: error.code, resetAt: nextReset(),...partial}, {status: error.status});
+       }
+       if (error.upstreamStatus === 429 && error.retryAfterSeconds) {
+@@ -122,5 +137,5 @@
+       }
+       return Response.json({code: error.code, upstreamStatus: error.upstreamStatus,
+-        retryAfterSeconds: error.retryAfterSeconds}, {status: error.status});
++        retryAfterSeconds: error.retryAfterSeconds,...partial}, {status: error.status});
+     }
+   }
+diff --git a/src/index.js b/src/index.js
+--- a/src/index.js
++++ b/src/index.js
+@@ -1,6 +1,6 @@
+ import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
+ import {WebStandardStreamableHTTPServerTransport} from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+-import {schemas} from "./schema.js";
+-import {BUDGET_OBJECT_NAME, getNativeTools, parsePublicOperation, requestBodyLimit} from "./budget.js";
++import {schemas,CORPORA} from "./schema.js";
++import {DAILY_ATTEMPTS,BUDGET_OBJECT_NAME, getNativeTools, parsePublicOperation, requestBodyLimit} from "./budget.js";
+ import {readBoundedJson, PublicError} from "./upstream.js";
+ export {PublicBudget} from "./budget.js";
+@@ -55,4 +55,7 @@
+         _meta: {securitySchemes: [{type: "noauth"}]}}, async args => {
+         if (env.PUBLIC_ENABLED !== "true") { sourceStatus = 503; return toolResult({code: "SERVICE_UNAVAILABLE"}, true); }
++        if (name==="getHealth") {
++          return toolResult({available:1,declaredCorpora:CORPORA.length,sharedDailyAttempts:DAILY_ATTEMPTS});
++        }
+         try {
+           const stub = env.PUBLIC_BUDGET.get(env.PUBLIC_BUDGET.idFromName(BUDGET_OBJECT_NAME));
+@@ -74,4 +77,9 @@
+             if (data?.code === "DAILY_LIMIT_REACHED" && /^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/.test(data.resetAt)) {
+               resetAt = error.resetAt = data.resetAt;
++            }
++            if (name==="batchCount" && Array.isArray(data.completed) && data.completed.length>0 &&
++                data.completed.length<args.queries.length && data.failedIndex===data.completed.length) {
++              error.completed=data.completed;
++              error.failedIndex=data.failedIndex;
+             }
+             return toolResult(error, true);
+diff --git a/src/numeric.js b/src/numeric.js
+new file mode 100644
+--- /dev/null
++++ b/src/numeric.js
+@@ -0,0 +1,12 @@
++export class PublicError extends Error {
++  constructor(code, status = 502, upstreamStatus) {
++    super(code);
++    this.code = code;
++    this.status = status;
++    this.upstreamStatus = upstreamStatus;
++  }
++}
++export function safeCount(value) {
++  if (typeof value === "string" && /^(0|[1-9][0-9]{0,15})$/.test(value)) value = Number(value);
++  return Number.isSafeInteger(value) && value >= 0 ? value : undefined;
++}
+diff --git a/src/research-request.js b/src/research-request.js
+new file mode 100644
+--- /dev/null
++++ b/src/research-request.js
+@@ -0,0 +1,64 @@
++// Build only documented v1 requests from validated, literal inputs. No arbitrary
++// query graphs, paths, pagination, job endpoints or per-year request loops.
++const paths = Object.freeze({
++  getCorpusConfig:"/api/v1/config/",
++  listCorpusAttributes:"/api/v1/attrs/",
++  getLexGrammSearchForm:"/api/v1/lex-gramm/search-form",
++  getParallelSearchForm:"/api/v1/para-lex-gramm/search-form",
++});
++const params = {sampling:0,pageParams:{page:0,docsPerPage:1,snippetsPerPage:1,snippetsPerDoc:1}};
++const condition = (fieldName,v) => ({fieldName,text:{v}});
++function position({match,term,tag,syntax,distanceFrom,distanceTo}) {
++  const values = [];
++  if (term!==undefined) values.push(condition(match==="form" ? "form" : "lex",term));
++  if (tag) values.push(condition("gramm",tag));
++  if (syntax) values.push(condition("syntax",syntax));
++  if (distanceFrom!==undefined) values.push({fieldName:"dist",intRange:{begin:distanceFrom,end:distanceTo}});
++  return {conditionValues:values};
++}
++const bilingualSection = (lang,word) => ({
++  conditionValues:[condition("lang_search",lang)],subsectionValues:[position(word)],
++});
++export function researchRequest({name,arguments:a}) {
++  if (Object.hasOwn(paths,name)) return {path:paths[name],corpus:a.corpus};
++  if (name==="getCorpusAttribute") {
++    return {path:"/api/v1/attrs/"+encodeURIComponent(a.attribute),corpus:a.corpus};
++  }
++  if (name==="searchParallel") {
++    const sections = [bilingualSection(a.corpus.lang,a.foreign),bilingualSection("rus",a.russian)];
++    return {path:"/api/v1/para-lex-gramm/concordance",
++      query:{corpus:a.corpus,paraLexGramm:{sectionValues:sections},params}};
++  }
++  if (name==="searchLexGramm" || name==="getQueryStatistics") {
++    const words = name==="getQueryStatistics" ? [position({...a,tag:a.partOfSpeech})] : [position(a.first)];
++    if (a.second) words.push(position(a.second));
++    const query = {corpus:a.corpus,lexGramm:{sectionValues:[{subsectionValues:words}]},params};
++    if (name==="getQueryStatistics") {
++      const sectionValues = [];
++      if (a.yearFrom!==undefined) sectionValues.push({conditionValues:[{
++        fieldName:"created",dateRange:{
++          begin:{year:a.yearFrom,month:1,day:1},end:{year:a.yearTo,month:12,day:31},
++          matching:"INT_RANGE_INTERSECT",
++        },
++      }]});
++      if (a.genre) sectionValues.push({conditionValues:[condition("genre_fi",a.genre)]});
++      query.subcorpus = {sectionValues};
++    }
++    return {path:"/api/v1/lex-gramm/concordance",query,queryInUrl:a.corpus.type==="SYNTAX"};
++  }
++  if (name==="getWordPortrait" || name==="getWordPortraitDetails" || name==="getYearlyDistribution") {
++    const query = {corpus:a.corpus,lemma:a.lemma};
++    if (a.partOfSpeech) query.pos = a.partOfSpeech;
++    if (name==="getWordPortrait") query.resultType = ["PORTRAIT_FREQUENCY"];
++    else {
++      query.resultType = ["PORTRAIT_STATS"];
++      query.statFields = [name==="getYearlyDistribution" ? "created" : a.field];
++    }
++    return {path:"/api/v1/word-portrait/",query};
++  }
++  if (name==="compareWordSketches") {
++    return {path:"/api/v1/word-portrait/sketch-difference",
++      query:{corpus:a.corpus,lemma_1:a.lemma_1,lemma_2:a.lemma_2,pos:a.partOfSpeech}};
++  }
++  return null;
++}
+diff --git a/src/research-results.js b/src/research-results.js
+new file mode 100644
+--- /dev/null
++++ b/src/research-results.js
+@@ -0,0 +1,178 @@
++// A positive allowlist applies to both numeric values and every output label.
++// Never expose raw excerpts, query graphs, menu titles, raw keys or user fields.
++import {FACETS,VOCABULARY} from "./research.js";
++import {safeCount, PublicError} from "./numeric.js";
++
++const knownFields = [
++  "created","genre_fi","topic","type","style","sphere","pri_cat","medium","text_orthography",
++  "type:нехудожественная","type:художественная","sphere:нехудожественная","tagging","publ_year",
++  "sentences","words","gr","sem","syntax","syntax_link","flags","subcorpus","chronotop",
++];
++const knownPortrait = ["PORTRAIT_STATS","PORTRAIT_FREQUENCY","PORTRAIT_SKETCH_DIFFERENCE"];
++const knownPOS = ["S","V","A","ADV"];
++const lexFields = ["lex","form","gramm","syntax","dist","sem","flags","syntax_link","lang_search"];
++const list = value => Array.isArray(value) ? value : [];
++const unavailable = () => { throw new PublicError("AGGREGATES_UNAVAILABLE"); };
++const invalid = () => { throw new PublicError("INVALID_SOURCE_RESPONSE"); };
++function flags(allowed,observed) {
++  const values = new Set(list(observed));
++  return Object.fromEntries(allowed.filter(k=>values.has(k)).map(k=>[k,1]));
++}
++function present(object) {
++  if (!Object.keys(object).length) unavailable();
++  return object;
++}
++function config(raw) {
++  const data = {};
++  for (const [name,keys,items] of [
++    ["portraitTypes",knownPortrait,raw.availablePortraitResultTypes],
++    ["portraitPOS",knownPOS,list(raw.portraitPos).map(x=>x?.v)],
++    ["statFields",knownFields,raw.statFields],
++    ["frequencyFields",["lex","form","gramm","pos"],raw.frequencyFields],
++  ]) {
++    const found = flags(keys,items);
++    if (Object.keys(found).length) data[name]=found;
++  }
++  return present(data);
++}
++function attributes(raw) {
++  const attrs=list(raw.attrs);
++  const fields=present(flags(knownFields,attrs.map(x=>x?.name)));
++  const withStats=flags(knownFields,attrs.filter(x=>x?.hasStats===true).map(x=>x.name));
++  return {sourceFieldCount:attrs.length,fields,withStats};
++}
++function options(raw,attr) {
++  const codes = [];
++  for (const row of list(raw.vals)) {
++    if (row?.valString?.v!==undefined) codes.push(row.valString.v);
++    const stack = [...list(row?.valOptions?.v?.options)];
++    let visited=0;
++    while (stack.length) {
++      if (++visited>2048) invalid();
++      const node=stack.pop();
++      if (typeof node?.value==="string") codes.push(node.value);
++      for (const child of list(node?.suboptions?.options)) stack.push(child);
++    }
++  }
++  const values=present(flags(VOCABULARY[attr],codes));
++  return {optionCount:Object.keys(values).length,values};
++}
++function form(sections) {
++  const fields=[];
++  const data={};
++  for (const section of sections) {
++    for (const block of [section,...list(section?.subsections)]) {
++      for (const cond of list(block?.conditions)) {
++        fields.push(cond?.fieldName);
++        if (cond?.fieldName!=="dist") continue;
++        const {min,max}=cond.intRange??{};
++        if (Number.isSafeInteger(min) && Number.isSafeInteger(max) && min<=max) {
++          data.sourceDistanceMin=min;
++          data.sourceDistanceMax=max;
++        }
++      }
++    }
++  }
++  data.fields=present(flags(lexFields,fields));
++  return data;
++}
++function parallelForm(raw,lang) {
++  const sections=list(raw.paraLexGramm);
++  const side=code=>sections.filter(s=>list(s?.conditions).some(c=>c?.fieldName==="lang_search" &&
++    list(c.radioGroup?.variants).some(v=>v?.variant?.value===code && (v.default===true || c.radioGroup.variants.length===1))));
++  const left=side(lang), right=side("rus");
++  if (left.length!==1 || right.length!==1 || left[0]===right[0]) unavailable();
++  return {foreign:form(left),russian:form(right)};
++}
++function frequency(raw) {
++  const row=raw.frequencyData??raw.frequency_data;
++  const result={};
++  if (Number.isFinite(row?.ipm) && row.ipm>=0) result.portraitIpm=row.ipm;
++  if (safeCount(row?.category)!==undefined) result.frequencyCategory=safeCount(row.category);
++  return present(result);
++}
++function facet(raw,field) {
++  const stats=raw.statsData??raw.stats_data;
++  const groups=list(stats?.fieldStats??stats?.field_stats).filter(g=>g?.field===field);
++  if (groups.length!==1) unavailable();
++  const values=list(groups[0]?.values);
++  const out={};
++  for (const row of values) {
++    const key=row?.key?.valString?.v??row?.key?.val_string?.v;
++    if (!FACETS[field].includes(key)) continue;
++    if (Object.hasOwn(out,key)) invalid();
++    const counts={};
++    for (const [fieldName,value] of [
++      ["hits",row.count],["texts",row.docCount??row.doc_count],
++      ["denominatorWords",row.totalCount??row.total_count],["totalTexts",row.totalDocCount??row.total_doc_count],
++    ]) {
++      const n=safeCount(value);
++      if (n!==undefined) counts[fieldName]=n;
++    }
++    if (counts.hits!==undefined && counts.denominatorWords>0) counts.ipm=counts.hits/counts.denominatorWords*1e6;
++    if (counts.hits!==undefined || counts.texts!==undefined) out[key]=counts;
++  }
++  return {groups:present(out),omittedGroups:values.length-Object.keys(out).length};
++}
++function sketch(raw,a) {
++  const keys=list(raw.keys);
++  if (keys.length!==2 || keys[0]!==a.lemma_1 || keys[1]!==a.lemma_2) unavailable();
++  const hits=list(raw.hits).map(safeCount);
++  if (hits.length!==2 || hits.some(n=>n===undefined)) unavailable();
++  const relations={};
++  let matched=0;
++  for (const g of list(raw.collocates)) {
++    const key=g?.sketchSynRelation;
++    if (typeof key!=="string" || !/^(?:amod|nsubj|obj|iobj|obl|conj|advmod|nmod|acl|xcomp|ccomp|appos|advcl|cop|det)_(?:S|A|V|ADV)_(?:S|A|V|ADV)$/.test(key)) continue;
++    if (Object.hasOwn(relations,key)) invalid();
++    const rows=list(g.collocations);
++    if (!rows.length) continue;
++    const value={sampleRows:rows.length};
++    if (a.collocate) {
++      const matches=rows.filter(v=>v?.collocate?.valString?.v===a.collocate);
++      if (matches.length===1) {
++        const joint=list(matches[0].joint).map(safeCount);
++        if (joint.length===2 && joint.every(n=>n!==undefined)) {
++          value.joint=joint;
++          const dice=list(list(matches[0].metrics).find(m=>m?.name==="dice")?.value);
++          if (dice.length===2 && dice.every(Number.isFinite)) value.dice=dice;
++          matched++;
++        }
++      }
++    }
++    relations[key]=value;
++  }
++  if (!Object.keys(relations).length) unavailable();
++  const out={sketchHits:hits,relations};
++  if (a.collocate) out.sampleRelationsWithMatch=matched;
++  return out;
++}
++function subcorpus(raw) {
++  const hits=safeCount(raw.queryStats?.wordUsageCount);
++  const words=safeCount(raw.subcorpStats?.wordUsageCount);
++  const texts=safeCount(raw.queryStats?.textCount);
++  const subcorpusTexts=safeCount(raw.subcorpStats?.textCount);
++  if (hits===undefined || (words===undefined && subcorpusTexts===undefined)) unavailable();
++  const out={hits};
++  if (texts!==undefined) out.texts=texts;
++  if (subcorpusTexts!==undefined) out.subcorpusTexts=subcorpusTexts;
++  if (words!==undefined) out.subcorpusWords=words;
++  if (words>0) out.ipm=hits/words*1e6;
++  return out;
++}
++
++export function projectResearch({name,arguments:a},raw) {
++  if (!raw || typeof raw!=="object" || Array.isArray(raw)) unavailable();
++  switch(name) {
++    case "getCorpusConfig": return config(raw);
++    case "listCorpusAttributes": return attributes(raw);
++    case "getCorpusAttribute": return options(raw,a.attribute);
++    case "getLexGrammSearchForm": return form(list(raw.lexGramm));
++    case "getParallelSearchForm": return parallelForm(raw,a.corpus.lang);
++    case "getWordPortrait": return frequency(raw);
++    case "getWordPortraitDetails": return facet(raw,a.field);
++    case "compareWordSketches": return sketch(raw,a);
++    case "getQueryStatistics": return subcorpus(raw);
++    default: throw new PublicError("INVALID_ARGUMENTS",400);
++  }
++}
+diff --git a/src/research.js b/src/research.js
+new file mode 100644
+--- /dev/null
++++ b/src/research.js
+@@ -0,0 +1,84 @@
++// Public-only contracts. Never register the raw v1 descriptors on this route.
++import {z} from "zod";
++
++export const TAGS = Object.freeze(["S","A","NUM","ANUM","V","ADV","PRAEDIC","PARENTH","SPRO","APRO","PRAEDICPRO","ADVPRO","PR","CONJ","PART","INTJ","nom","voc","gen","gen2","dat","acc","acc2","ins","loc","loc2","adnum","indic","imper","imper2","cond","inf","partcp","ger","comp","comp2","supr","plen","brev","praes","fut","praet","tran","intr","sg","pl","1p","2p","3p","ciph","anom","distort","INIT","abbr","0","famn","persn","patrn","topon","m","f","n","mf","act","pass","med","anim","inan","pf","ipf"]);
++export const SYNTAX = Object.freeze(["clause_main","clause_subj","ellipsis","clause_v","clause_nom","predicative","partp","gerp","root","has_dep"]);
++export const GENRES = Object.freeze(["детектив, боевик","детская","документальная проза","драматургия","историческая проза","любовная история","медицинская проза","нежанровая проза","перевод","приключения","сентиментальная проза","триллер","фантастика","фольклор","юмор и сатира"]);
++export const CATEGORIES = Object.freeze(["нехудожественная","художественная"]);
++export const SPHERES = Object.freeze(["публицистика","художественная","бытовая","учебно-научная","церковно-богословская","электронная коммуникация","официально-деловая","реклама","производственно-техническая"]);
++export const VOCABULARY = Object.freeze({gr:TAGS,syntax:SYNTAX,genre_fi:GENRES,pri_cat:CATEGORIES});
++export const FACETS = Object.freeze({genre_fi:GENRES,pri_cat:CATEGORIES,sphere:SPHERES});
++
++export function researchTools({lexicalItem, corpusSchema, main, partOfSpeech, year, isoCodes}) {
++  const match = z.enum(["lemma","form"]);
++  const corpus = z.strictObject({corpus:corpusSchema});
++  const assigned = new Set(isoCodes);
++  const bilingual = z.strictObject({type:z.literal("PARA"),lang:z.string().regex(/^[a-z]{3}$/)
++    .describe("Assigned three-letter ISO 639-3 code for the foreign language, for example eng.")
++    .refine(v => v!=="rus" && assigned.has(v))});
++  const portraitLemma = lexicalItem.refine(s=>!s.includes("-"));
++  const portrait = {corpus:main,lemma:portraitLemma,partOfSpeech:partOfSpeech.optional()};
++  const tag = z.enum(TAGS).describe("One RNC grammar code, e.g. V, S, sg, pl or gen.");
++  const syntax = z.enum(SYNTAX).describe("One RNC syntactic annotation code.");
++  const word = {match,term:lexicalItem};
++  const first = z.strictObject({...word,tag:tag.optional(),syntax:syntax.optional()});
++  const second = z.strictObject({
++    term:lexicalItem.optional(),match:match.optional(),tag:tag.optional(),syntax:syntax.optional(),
++    distanceFrom:z.number().int().min(-10).max(10).describe("Signed lower distance bound in words. Negative means before the first term."),
++    distanceTo:z.number().int().min(-10).max(10).describe("Signed upper distance bound. Use 1 and 1 for the following word."),
++  }).refine(v => Boolean(v.term)===Boolean(v.match) && Boolean(v.term||v.tag||v.syntax)
++      && v.distanceFrom<=v.distanceTo && !(v.distanceFrom===0 && v.distanceTo===0));
++  const table = [];
++  function add(name,description,inputSchema) { table.push([name,{description,inputSchema}]); }
++  add("getHealth",
++    "Check whether the public corpus service is responding. Reports local availability and declared service limits only. No corpus request, credential check or remaining quota.",
++    z.strictObject({}));
++  add("getCorpusConfig",
++    "Check which familiar search and Word Portrait settings the RNC advertises for a corpus. Returns numeric flags keyed by supported setting codes. Source support may exceed the features of this integration.",
++    corpus);
++  add("listCorpusAttributes",
++    "List recognized RNC metadata and linguistic fields for a corpus, with numerical presence flags, the number of fields and available statistics flags. Omits personal fields and free text.",
++    corpus);
++  add("getCorpusAttribute",
++    "Look up recognized RNC options for one MAIN field. gr gives grammar tags, syntax gives clause tags, genre_fi gives fiction genres and pri_cat gives text categories. Only known option codes are reported. Missing options are unknown.",
++    z.strictObject({corpus:main,attribute:z.enum(["gr","syntax","genre_fi","pri_cat"])}));
++  add("getLexGrammSearchForm",
++    "Check which lexical fields and word-distance limits appear in the RNC search form for a corpus. Returns numeric flags and available bounds. The public search accepts distances from -10 to 10 only.",
++    corpus);
++  add("getParallelSearchForm",
++    "Check the RNC bilingual search form for one parallel corpus language. Reports numeric field flags separately for the foreign and Russian sections. Does not search for texts.",
++    z.strictObject({corpus:bilingual}));
++  add("searchLexGramm",
++    "Count a literal term with a grammar or syntax tag, or two positions within a bounded distance. First requires term and match. Second needs both term and match or a tag, and signed distanceFrom and distanceTo. Returns query totals only, never examples. No regex.",
++    z.strictObject({corpus:corpusSchema,first,second:second.optional()})
++      .refine(v=>Boolean(v.first.tag||v.first.syntax||v.second)));
++  add("searchParallel",
++    "Count a bilingual match in PARA. Specify a foreign language, one literal foreign word and one Russian word, each as lemma or form. Returns RNC query and corpus numbers only. Counts do not establish translation equivalence.",
++    z.strictObject({corpus:bilingual,foreign:z.strictObject(word),russian:z.strictObject(word)}));
++  add("getQueryStatistics",
++    "Count a literal lemma or form in MAIN within an inclusive creation-year range or a fiction genre, or both. A period includes overlapping dates. Supply both years or omit both. IPM uses only a reported positive subcorpus size. No yearly series or examples.",
++    z.strictObject({corpus:main,...word,partOfSpeech:partOfSpeech.optional(),
++      yearFrom:year.optional(),yearTo:year.optional(),genre:z.enum(GENRES).optional()})
++      .refine(v => (v.yearFrom===undefined && v.yearTo===undefined && Boolean(v.genre))
++        || (v.yearFrom!==undefined && v.yearTo!==undefined && v.yearFrom<=v.yearTo)));
++  add("getYearlyDistribution",
++    "Get a MAIN Word Portrait time series for a single lemma over up to 250 years in one request. exact includes only single-year dates. intersect counts each date range in every overlapping year. Never sum intersect years. minimumHits is a lower bound. Missing years are unknown. This is not a native search chart.",
++    z.strictObject({...portrait,yearFrom:year,yearTo:year,intervalPolicy:z.enum(["exact","intersect"])})
++      .refine(v=>v.yearTo>=v.yearFrom && v.yearTo-v.yearFrom<250));
++  add("getWordPortrait",
++    "Retrieve the RNC Word Portrait frequency per million and frequency category when available for one dictionary lemma in MAIN. These source values may differ from a direct lemma count. No word lists or excerpts.",
++    z.strictObject(portrait));
++  add("getWordPortraitDetails",
++    "Get numeric Word Portrait statistics for one MAIN lemma by text category (pri_cat), sphere or fiction genre (genre_fi). Only recognized groups appear. Categories can overlap. Do not sum groups or treat missing values as zero.",
++    z.strictObject({...portrait,field:z.enum(["pri_cat","sphere","genre_fi"])}));
++  add("compareWordSketches",
++    "Compare two MAIN dictionary lemmas of the same part of speech. Get sketch hit counts in input order and numbers of displayed collocates by relation. Optional collocate selects numeric joint counts and Dice scores within the returned sample only. Absence does not mean zero.",
++    z.strictObject({corpus:main,lemma_1:portraitLemma,lemma_2:portraitLemma,partOfSpeech,
++      collocate:portraitLemma.optional().describe("Optional literal lemma checked locally in the returned sketch sample.")})
++      .refine(v=>v.lemma_1.toLowerCase()!==v.lemma_2.toLowerCase()));
++  add("batchCount",
++    "Compare two or three distinct literal lemma or word-form counts in the same corpus when explicitly requested together. One RNC attempt per item, in order, within the shared daily limit. Stops at the first error. No retries, phrases or exports.",
++    z.strictObject({corpus:corpusSchema,queries:z.array(z.strictObject(word)).min(2).max(3)})
++      .refine(v=>new Set(v.queries.map(q=>q.match+":"+q.term)).size===v.queries.length));
++  return table;
++}
+diff --git a/src/schema.js b/src/schema.js
+--- a/src/schema.js
++++ b/src/schema.js
+@@ -1,3 +1,4 @@
+ import { z } from "zod";
++import {researchTools} from "./research.js";
+ import isoCodes from "./iso-639-3.json" with { type: "json" };
+ 
+@@ -52,4 +53,5 @@
+       .refine(v => v.yearTo >= v.yearFrom && v.yearTo - v.yearFrom < 25),
+   }],
++  ...researchTools({lexicalItem,corpusSchema,main,partOfSpeech,year,isoCodes}),
+ ]);
+ 
+@@ -57,5 +59,5 @@
+   if (!value || typeof value !== "object" || Array.isArray(value) ||
+       Object.keys(value).some(k => k !== "name" && k !== "arguments") ||
+-      !Object.hasOwn(schemas, value.name)) return null;
++      typeof value.name !== "string" || !Object.hasOwn(schemas, value.name)) return null;
+   const parsed = schemas[value.name].safeParse(value.arguments);
+   return parsed.success ? {name: value.name, arguments: parsed.data} : null;
+diff --git a/src/upstream.js b/src/upstream.js
+--- a/src/upstream.js
++++ b/src/upstream.js
+@@ -1,2 +1,7 @@
++import {researchRequest} from "./research-request.js";
++import {projectResearch} from "./research-results.js";
++import {PublicError,safeCount} from "./numeric.js";
++export {PublicError,safeCount} from "./numeric.js";
++
+ export const RNC_ORIGIN = "https://ruscorpora.ru";
+ export const UPSTREAM_TIMEOUT_MS = 10000;
+@@ -7,16 +12,5 @@
+ });
+ 
+-export class PublicError extends Error {
+-  constructor(code, status = 502, upstreamStatus) {
+-    super(code);
+-    this.code = code;
+-    this.status = status;
+-    this.upstreamStatus = upstreamStatus;
+-  }
+-}
+-export function safeCount(value) {
+-  if (typeof value === "string" && /^(0|[1-9][0-9]{0,15})$/.test(value)) value = Number(value);
+-  return Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+-}
++// Numeric conversions and error codes are shared by all response projections.
+ function object(value) {
+   return value !== null && typeof value === "object" && !Array.isArray(value);
+@@ -77,5 +71,5 @@
+ // Keep intervals intact. For each requested year, add a group at most once.
+ // Absent JSON counts are unknown even if another group supplied a number.
+-export function lemmaDateStats(raw, {yearFrom, yearTo}) {
++export function lemmaDateStats(raw, {yearFrom, yearTo,intervalPolicy}) {
+   const data = raw?.statsData ?? raw?.stats_data;
+   const fields = data?.fieldStats ?? data?.field_stats;
+@@ -88,4 +82,5 @@
+     if (!bounds) continue;
+     const [start, end] = bounds;
++    if (intervalPolicy==="exact" && start!==end) continue;
+     for (let year = Math.max(start, yearFrom); year <= Math.min(end, yearTo); year++) {
+       let bin = bins.get(year);
+@@ -123,4 +118,10 @@
+     if (bin.denominatorWords > 0) bin.ipm = bin.hits / bin.denominatorWords * 1000000;
+   }
++  if (intervalPolicy) {
++    const present = new Set(years.map(row=>row.year));
++    const missingYears = [];
++    for (let y=yearFrom; y<=yearTo; y++) if (!present.has(y)) missingYears.push(y);
++    return {years,missingYears};
++  }
+   return {years};
+ }
+@@ -146,4 +147,16 @@
+     });
+   }
++  const extra = researchRequest(operation);
++  if (extra) {
++    const url = new URL(extra.path, RNC_ORIGIN);
++    if (extra.corpus || extra.queryInUrl) {
++      url.searchParams.set(extra.corpus ? "corpus" : "query", JSON.stringify(extra.corpus??extra.query));
++      if (url.href.length>8192) throw new PublicError("UPSTREAM_URL_TOO_LONG",414);
++      return new Request(url, {method:"GET",headers:{...headers,"Cache-Control":"no-store"},redirect:"manual",signal});
++    }
++    return new Request(url,{method:"POST",headers:{...headers,"Content-Type":"application/json"},
++      body:JSON.stringify(extra.query),redirect:"manual",signal});
++  }
++  if (!["countWordForm","countLemma","countByPartOfSpeech"].includes(name)) throw new PublicError("INVALID_ARGUMENTS",400);
+   const byPos = name === "countByPartOfSpeech";
+   const isForm = name === "countWordForm" || (byPos && args.match === "form");
+@@ -201,9 +214,11 @@
+   return Number.isSafeInteger(seconds) && seconds > 0 ? Math.min(seconds, 86400) : 60;
+ }
+-export async function fetchAggregates(operation, token, {fetchImpl = fetch, timeoutMs = UPSTREAM_TIMEOUT_MS} = {}) {
++export async function fetchAggregates(operation, token, {fetchImpl = fetch, timeoutMs = UPSTREAM_TIMEOUT_MS, beforeFetch} = {}) {
+   const controller = new AbortController();
+   const timer = setTimeout(() => controller.abort(), timeoutMs);
+   try {
+-    const response = await fetchImpl(upstreamRequest(operation, token, controller.signal));
++    const request = upstreamRequest(operation, token, controller.signal);
++    beforeFetch?.();
++    const response = await fetchImpl(request);
+     // Redirects are deliberately not followed: the owner credential only goes
+     // to the fixed RNC origin and the documented paths above.
+@@ -222,6 +237,19 @@
+     if (operation.name === "getCorpusStats") return aggregateStatistics(raw);
+     if (operation.name === "getCorpusStatsDetails") return corpusDetails(raw);
+-    if (operation.name === "getLemmaDateStats") return lemmaDateStats(raw, operation.arguments);
+-    return aggregateCount(raw);
++    if (operation.name === "getLemmaDateStats" || operation.name === "getYearlyDistribution") {
++      return lemmaDateStats(raw, operation.arguments);
++    }
++    if (["countLemma","countWordForm","countByPartOfSpeech","searchLexGramm"].includes(operation.name)) {
++      return aggregateCount(raw);
++    }
++    if (operation.name==="searchParallel") {
++      // A bilingual query has no established single-language IPM denominator.
++      const {hits,texts,denominatorWords} = aggregateCount(raw);
++      const result = {hits};
++      if (texts!==undefined) result.texts=texts;
++      if (denominatorWords!==undefined) result.corpusWords=denominatorWords;
++      return result;
++    }
++    return projectResearch(operation,raw);
+   } catch (error) {
+     if (controller.signal.aborted) throw new PublicError("UPSTREAM_TIMEOUT", 504);
+diff --git a/test/native-gate.test.js b/test/native-gate.test.js
+--- a/test/native-gate.test.js
++++ b/test/native-gate.test.js
+@@ -74,7 +74,10 @@
+ test("the public catalog adds only bounded statistics and closes both raw access paths", async t => {
+   const {calls, call, list, directBudget} = fixture(t);
+-  const expected = [...aggregateNames, "getCorpusStatsDetails", "countByPartOfSpeech", "getLemmaDateStats"];
++  const expected = [...aggregateNames, "getCorpusStatsDetails", "countByPartOfSpeech", "getLemmaDateStats",
++    "getHealth", "getCorpusConfig", "listCorpusAttributes", "getCorpusAttribute", "getLexGrammSearchForm",
++    "getParallelSearchForm", "searchLexGramm", "searchParallel", "getQueryStatistics", "getYearlyDistribution",
++    "getWordPortrait", "getWordPortraitDetails", "compareWordSketches", "batchCount"];
+   assert.deepEqual((await list()).map(tool => tool.name), expected);
+-  for (const name of [...excludedNames, ...researchNames.slice(1)]) {
++  for (const name of ["getRncProfile","checkRncAuthentication","getRncTokenStatus", ...researchNames.slice(1)]) {
+     assert.equal((await call(name, {})).status, 400);
+     assert.equal((await directBudget(name, {})).status, 400);
+@@ -82,4 +85,9 @@
+   for (const [name,args] of [
+     ["getCorpusStatsDetails", {corpus, diagnostic: true}],
++    ["getCorpusConfig",{corpus,diagnostic:true}],
++    ["getWordPortrait",{corpus,lemma:"дом",resultType:["PORTRAIT_CONCORDANCE"]}],
++    ["getWordPortraitDetails",{query:{lemma:"дом",corpus,resultType:["PORTRAIT_CONCORDANCE"]}}],
++    ["searchLexGramm",{query:{corpus,lexGramm:{}}}],
++    ["searchParallel",{query:{corpus:{type:"PARA",lang:"eng"},paraLexGramm:{}}}],
+     ["countByPartOfSpeech", {corpus, term:"два слова", match:"lemma", partOfSpeech:"S"}],
+     ["countByPartOfSpeech", {corpus, term:"дом", match:"lemma", partOfSpeech:"S|V"}],
+diff --git a/test/research.test.js b/test/research.test.js
+new file mode 100644
+--- /dev/null
++++ b/test/research.test.js
+@@ -0,0 +1,252 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import {DatabaseSync} from "node:sqlite";
++import {readFileSync} from "node:fs";
++import {build} from "esbuild";
++import {Miniflare} from "miniflare";
++import {PublicBudget,parsePublicOperation} from "../src/budget.js";
++import {fetchAggregates,upstreamRequest,lemmaDateStats} from "../src/upstream.js";
++import {projectResearch} from "../src/research-results.js";
++
++const examples = [
++  ["getHealth",{}],
++  ["getCorpusConfig",{"corpus":{"type":"MAIN"}}],
++  ["listCorpusAttributes",{"corpus":{"type":"MAIN"}}],
++  ["getCorpusAttribute",{"corpus":{"type":"MAIN"},"attribute":"gr"}],
++  ["getLexGrammSearchForm",{"corpus":{"type":"MAIN"}}],
++  ["getParallelSearchForm",{"corpus":{"type":"PARA","lang":"eng"}}],
++  ["searchLexGramm",{"corpus":{"type":"MAIN"},"first":{"match":"lemma","term":"кот"},"second":{"tag":"V","distanceFrom":-1,"distanceTo":1}}],
++  ["searchParallel",{"corpus":{"type":"PARA","lang":"eng"},"foreign":{"match":"lemma","term":"cat"},"russian":{"match":"lemma","term":"кот"}}],
++  ["getQueryStatistics",{"corpus":{"type":"MAIN"},"match":"lemma","term":"книга","yearFrom":2000,"yearTo":2002}],
++  ["getYearlyDistribution",{"corpus":{"type":"MAIN"},"lemma":"книга","partOfSpeech":"S","yearFrom":2000,"yearTo":2002,"intervalPolicy":"intersect"}],
++  ["getWordPortrait",{"corpus":{"type":"MAIN"},"lemma":"книга","partOfSpeech":"S"}],
++  ["getWordPortraitDetails",{"corpus":{"type":"MAIN"},"lemma":"книга","partOfSpeech":"S","field":"pri_cat"}],
++  ["compareWordSketches",{"corpus":{"type":"MAIN"},"lemma_1":"книга","lemma_2":"газета","partOfSpeech":"S","collocate":"толстый"}],
++  ["batchCount",{"corpus":{"type":"SYNTAX"},"queries":[{"match":"lemma","term":"книга"},{"match":"form","term":"книги"}]}],
++];
++const inputs = Object.fromEntries(examples);
++const corpus = {type:"MAIN"};
++const operation=(name,args=inputs[name])=>({name,arguments:args});
++const headers={"Content-Type":"application/json",Accept:"application/json, text/event-stream"};
++const stats={queryStats:{textCount:2,wordUsageCount:7},corpusStats:{wordUsageCount:9999},
++  subcorpStats:{textCount:20,wordUsageCount:1000},groups:[{text:"PRIVATE"}]};
++const rawDates={statsData:{fieldStats:[{field:"created",values:[
++  {key:{valString:{v:"2000–2001"}},count:"11",docCount:2,totalCount:100},
++  {key:{valString:{v:"2000"}},count:"0",docCount:0,totalCount:10},
++  {key:{valString:{v:"2001"}},docCount:1,totalCount:15}
++]}]}};
++const side=lang=>({conditions:[{fieldName:"lang_search",radioGroup:{variants:[{variant:{value:lang}}]}}],
++  subsections:[{conditions:[{fieldName:"lex"},{fieldName:"form"},{fieldName:"PRIVATE"}]}]});
++const sketch={keys:["книга","газета"],hits:[12,15],collocates:[{
++  sketchSynRelation:"amod_S_A",queryFormValue:"PRIVATE",collocations:[
++    {collocate:{valString:{v:"толстый"}},joint:[3,0],metrics:[{name:"dice",value:[4.1,0]}]},
++    {collocate:{valString:{v:"PRIVATE"}},joint:[1,5]}]}]};
++const facet={statsData:{fieldStats:[
++  {field:"author",values:[{key:{valString:{v:"PRIVATE"}},count:987}]},
++  {field:"pri_cat",values:[
++    {key:{valString:{v:"художественная"}},count:"0",docCount:"0",totalCount:1000},
++    {key:{valString:{v:"PRIVATE"}},count:55},{key:{valString:{v:"нехудожественная"}},count:null}]},
++]}};
++const fixtures={
++  getCorpusConfig:{availablePortraitResultTypes:["PORTRAIT_STATS","PRIVATE"],portraitPos:[{v:"S"}],statFields:["created","author"]},
++  listCorpusAttributes:{attrs:[{name:"author"},{name:"created",hasStats:true},{name:"PRIVATE"}]},
++  getCorpusAttribute:{vals:[{valOptions:{v:{options:[{title:"PRIVATE",suboptions:{options:[{value:"S"},{value:"PRIVATE"}]}}]}}}]},
++  getLexGrammSearchForm:{lexGramm:[{subsections:[{conditions:[{fieldName:"lex"},{fieldName:"dist",intRange:{min:-100,max:100}}]}]}]},
++  getParallelSearchForm:{paraLexGramm:[side("eng"),side("rus")]},searchLexGramm:stats,searchParallel:stats,
++  getQueryStatistics:stats,getYearlyDistribution:rawDates,getWordPortrait:{frequencyData:{ipm:2.5,category:3,word:"PRIVATE"}},
++  getWordPortraitDetails:facet,compareWordSketches:sketch,batchCount:stats,
++};
++
++test("20 public definitions, six unchanged and each new method works through the SDK and the SQLite object",async t=>{
++  const bundle=await build({entryPoints:["src/index.js"],bundle:true,format:"esm",platform:"browser",write:false});
++  let current;
++  const calls=[];
++  // Match the newest date in the pinned local workerd used by the existing suite.
++  const mf=new Miniflare({modules:true,script:bundle.outputFiles[0].text,compatibilityDate:"2026-08-06",
++    compatibilityFlags:["global_fetch_strictly_public"],durableObjects:{PUBLIC_BUDGET:{className:"PublicBudget",useSQLite:true}},
++    bindings:{PUBLIC_ENABLED:"true",RUSCORPORA_TOKEN:"fixture-secret"},
++    outboundService:async request=>{
++      calls.push(request);
++      const u=new URL(request.url);
++      assert.equal(u.origin,"https://ruscorpora.ru");
++      assert.ok(u.pathname.startsWith("/api/v1/")&&!u.pathname.includes("/auth/"));
++      assert.equal(request.headers.get("authorization"),"Bearer fixture-secret");
++      return Response.json({...fixtures[current],token:"fixture-secret",source:"PRIVATE",user:"PRIVATE"});
++    }});
++  t.after(()=>mf.dispose());
++  const rpc=(method,params={})=>mf.dispatchFetch("https://public.invalid/mcp",{
++    method:"POST",headers,body:JSON.stringify({jsonrpc:"2.0",method,id:9,params})});
++  const catalog=(await (await rpc("tools/list")).json()).result.tools;
++  assert.equal(catalog.length,20);
++  assert.deepEqual(catalog.slice(6).map(t=>t.name),Object.keys(inputs));
++  assert.ok(catalog.every(t=>t.annotations.readOnlyHint && !t.annotations.destructiveHint &&
++    t._meta.securitySchemes[0].type==="noauth" && t.inputSchema.additionalProperties===false));
++  if (process.env.RNC_CATALOG_BASELINE) {
++    assert.deepEqual(catalog.slice(0,6),JSON.parse(readFileSync(process.env.RNC_CATALOG_BASELINE,"utf8")));
++  }
++  for(const [name,args] of examples) {
++    current=name;
++    const before=calls.length;
++    const res=await rpc("tools/call",operation(name,args));
++    assert.equal(res.status,200,name);
++    const {result}=await res.json();
++    assert.equal(result.isError,false,name+JSON.stringify(result.structuredContent));
++    assert.doesNotMatch(JSON.stringify(result),/PRIVATE|fixture-secret|author|книга|газета|толстый|queryFormValue|collocate|rawData/);
++    assert.deepEqual(result.structuredContent,JSON.parse(result.content[0].text));
++    assert.equal(calls.length-before,name==="getHealth"?0:name==="batchCount"?2:1);
++    if(name==="getHealth") assert.equal(result.structuredContent.sharedDailyAttempts,1000);
++    if(name==="batchCount") {
++      assert.equal(result.structuredContent.items.length,2);
++      assert.equal(calls.at(-1).method,"GET");
++      assert.match(new URL(calls.at(-1).url).searchParams.get("query"),/книги/);
++    }
++    if(name==="getQueryStatistics") assert.equal(result.structuredContent.ipm,7000);
++    if(name==="searchParallel") assert.deepEqual(result.structuredContent,{hits:7,texts:2,corpusWords:9999});
++  }
++  assert.equal(calls.length,14);
++});
++
++test("restricted inputs reject private metadata, redirects, raw result types, expressions and oversize batches before spending",()=>{
++  for (const [name,args] of examples) {
++    assert.ok(parsePublicOperation(operation(name,args),{}),name);
++    assert.equal(parsePublicOperation(operation(name,{...args,method:"POST"}),{}),null);
++  }
++  for(const [name,args] of [
++    ["getCorpusAttribute",{corpus,attribute:"author"}],["getCorpusAttribute",{corpus,attribute:"../auth/me"}],
++    ["getWordPortraitDetails",{...inputs.getWordPortraitDetails,field:"author"}],
++    ["getWordPortrait",{corpus,lemma:"два слова"}],["getWordPortrait",{corpus,lemma:"кое-что"}],
++    ["getParallelSearchForm",{corpus:{type:"PARA",lang:"rus"}}],
++    ["getParallelSearchForm",{corpus:{type:"PARA",lang:"zzz"}}],
++    ["searchParallel",{...inputs.searchParallel,corpus}],
++    ["searchLexGramm",{...inputs.searchLexGramm,second:{tag:"V",distanceFrom:2,distanceTo:1}}],
++    ["searchLexGramm",{...inputs.searchLexGramm,second:{term:"любой",distanceFrom:1,distanceTo:1}}],
++    ["searchLexGramm",{corpus,first:{term:"дом*",match:"lemma",tag:"V"}}],
++    ["searchLexGramm",{corpus,first:{term:"дом",match:"lemma",tag:"V|S"}}],
++    ["getQueryStatistics",{corpus,term:"дом",match:"lemma",yearFrom:1900}],
++    ["getQueryStatistics",{corpus,term:"дом",match:"lemma",yearFrom:2000,yearTo:1900}],
++    ["getQueryStatistics",{corpus,term:"дом",match:"lemma",genre:"PRIVATE"}],
++    ["getYearlyDistribution",{...inputs.getYearlyDistribution,yearTo:2250}],
++    ["compareWordSketches",{...inputs.compareWordSketches,lemma_1:"газета"}],
++    ["batchCount",{corpus,queries:Array(4).fill(inputs.batchCount.queries[0])}],
++    ["batchCount",{corpus,queries:Array(2).fill(inputs.batchCount.queries[0])}],
++    ["getHealth",{token:true}],["getRncTokenStatus",{}],["getRncProfile",{}],["checkRncAuthentication",{}],
++    [["getCorpusStats"],{corpus}],
++  ]) assert.equal(parsePublicOperation(operation(name,args),{}),null,String(name));
++});
++
++test("fixed paths, signed distance, literal words and ordered bilingual constraints",async()=>{
++  const make=(name,args)=>upstreamRequest(operation(name,args),"fixture",new AbortController().signal);
++  for(const [name,path] of [
++    ["getCorpusAttribute","attrs/gr"],["getCorpusConfig","config/"],["listCorpusAttributes","attrs/"],
++    ["getLexGrammSearchForm","lex-gramm/search-form"],["getParallelSearchForm","para-lex-gramm/search-form"],
++  ]) {
++    const req=make(name);
++    assert.equal(req.method,"GET");
++    assert.equal(req.redirect,"manual");
++    assert.equal(new URL(req.url).pathname,"/api/v1/"+path);
++    assert.deepEqual(JSON.parse(new URL(req.url).searchParams.get("corpus")),inputs[name].corpus);
++  }
++  const pair=await make("searchLexGramm").json();
++  assert.deepEqual(pair.lexGramm.sectionValues[0].subsectionValues[1].conditionValues,
++    [{fieldName:"gramm",text:{v:"V"}},{fieldName:"dist",intRange:{begin:-1,end:1}}]);
++  assert.equal(pair.params.pageParams.snippetsPerPage,1);
++  assert.equal(make("searchLexGramm",{...inputs.searchLexGramm,corpus:{type:"SYNTAX"}}).method,"GET");
++  const para=await make("searchParallel").json();
++  assert.deepEqual(para.paraLexGramm.sectionValues.map(s=>s.conditionValues[0].text.v),["eng","rus"]);
++  assert.deepEqual(para.paraLexGramm.sectionValues.map(s=>s.subsectionValues[0].conditionValues[0].text.v),["cat","кот"]);
++  const period=await make("getQueryStatistics").json();
++  assert.equal(period.subcorpus.sectionValues[0].conditionValues[0].dateRange.matching,"INT_RANGE_INTERSECT");
++  const query=await make("compareWordSketches").json();
++  assert.deepEqual(query,{corpus,lemma_1:"книга",lemma_2:"газета",pos:"S"});
++  assert.deepEqual((await make("getYearlyDistribution").json()).statFields,["created"]);
++  assert.deepEqual((await make("getWordPortrait").json()).resultType,["PORTRAIT_FREQUENCY"]);
++});
++
++test("subcorpus IPM never falls back to corpus volume and a real zero is preserved",()=>{
++  const op=operation("getQueryStatistics");
++  assert.deepEqual(projectResearch(op,stats),{hits:7,texts:2,subcorpusTexts:20,subcorpusWords:1000,ipm:7000});
++  assert.deepEqual(projectResearch(op,{...stats,subcorpStats:{textCount:3},queryStats:{wordUsageCount:0}}),{hits:0,subcorpusTexts:3});
++  assert.throws(()=>projectResearch(op,{...stats,subcorpStats:{}}),/AGGREGATES_UNAVAILABLE/);
++  assert.throws(()=>projectResearch(op,{...stats,queryStats:{wordUsageCount:null}}),/AGGREGATES_UNAVAILABLE/);
++});
++test("date policies retain gaps, partial years and exact zero without multiplying requests",async()=>{
++  const a=inputs.getYearlyDistribution;
++  const exact=lemmaDateStats(rawDates,{...a,intervalPolicy:"exact"});
++  assert.deepEqual(exact.missingYears,[2001,2002]);
++  assert.equal(exact.years[0].ipm,0);
++  assert.equal(exact.years[0].hits,0);
++  const overlap=lemmaDateStats(rawDates,a);
++  assert.deepEqual(overlap.missingYears,[2002]);
++  assert.equal(overlap.years[1].minimumHits,11);
++  assert.equal(overlap.years[1].ipm,undefined);
++  let count=0;
++  await fetchAggregates(operation("getYearlyDistribution",{...a,yearTo:2249}),"fixture",{
++    fetchImpl:async()=>{count++;return Response.json(rawDates)}});
++  assert.equal(count,1);
++});
++test("category and sketch results expose only allowlisted counts and numeric comparisons",()=>{
++  const project=(name,raw,args)=>projectResearch(operation(name,args),raw);
++  const p=project("getWordPortraitDetails",facet);
++  assert.deepEqual(p,{groups:{"художественная":{hits:0,texts:0,denominatorWords:1000,ipm:0}},omittedGroups:2});
++  const result=project("compareWordSketches",sketch);
++  assert.deepEqual(result.relations.amod_S_A,{sampleRows:2,joint:[3,0],dice:[4.1,0]});
++  assert.doesNotMatch(JSON.stringify(result),/PRIVATE|queryForm|толстый/);
++  assert.throws(()=>project("compareWordSketches",{...sketch,keys:["газета","книга"]}),/AGGREGATES_UNAVAILABLE/);
++  assert.throws(()=>project("compareWordSketches",{...sketch,collocates:[]}),/AGGREGATES_UNAVAILABLE/);
++  const missing=project("compareWordSketches",sketch,{...inputs.compareWordSketches,collocate:"новый"});
++  assert.equal(missing.sampleRelationsWithMatch,0);
++  assert.equal(missing.relations.amod_S_A.joint,undefined);
++  assert.throws(()=>project("getWordPortrait",{frequencyData:{ipm:null}}),/AGGREGATES_UNAVAILABLE/);
++  assert.deepEqual(project("getWordPortrait",{frequencyData:{ipm:0}}),{portraitIpm:0});
++  for (const [name] of examples.filter(([n])=>!["getHealth","batchCount","searchParallel","searchLexGramm","getYearlyDistribution"].includes(n))) {
++    assert.throws(()=>project(name,{data:"PRIVATE"}),/AGGREGATES_UNAVAILABLE/);
++  }
++});
++function budget(t,used,respond) {
++  const calls=[];
++  const db=new DatabaseSync(":memory:");
++  const sql={exec(q,...args){const rows=db.prepare(q).all(...args);return {toArray:()=>rows}}};
++  const obj=new PublicBudget({storage:{sql}},{RUSCORPORA_TOKEN:"fixture",PUBLIC_ENABLED:"true"});
++  db.prepare("INSERT INTO usage (id,day,n) VALUES (1,?,?)").run(Math.floor(Date.now()/86400000),used);
++  t.mock.method(globalThis,"fetch",async r=>{calls.push(r);return respond(calls.length)});
++  t.after(()=>db.close());
++  const call=(name="batchCount",args)=>obj.fetch(new Request("https://budget.internal/attempt",{
++    method:"POST",headers,body:JSON.stringify(operation(name,args))}));
++  const usage=()=>db.prepare("SELECT n FROM usage").get().n;
++  return {call,calls,usage};
++}
++test("a batch crossing 1,000 reports just the completed item and never makes request 1,001",async t=>{
++  const {call,calls,usage}=budget(t,999,()=>Response.json(stats));
++  const result=await call();
++  assert.equal(result.status,429);
++  const v=await result.json();
++  assert.equal(v.code,"DAILY_LIMIT_REACHED");
++  assert.equal(v.failedIndex,1);
++  assert.equal(v.completed.length,1);
++  assert.equal(v.completed[0].hits,7);
++  assert.equal((await call("getCorpusConfig")).status,429);
++  assert.equal((await call("getHealth")).status,400);
++  assert.equal(calls.length,1);
++  assert.equal(usage(),1000);
++});
++test("a source 429 pauses mixed tools after the failing item, never charging a skipped item",async t=>{
++  const {call,calls,usage}=budget(t,101,i=>i===2?new Response("PRIVATE",{status:429,headers:{"Retry-After":"120"}}):Response.json(stats));
++  const result=await call("batchCount",{corpus,queries:[...inputs.batchCount.queries,{term:"снег",match:"lemma"}]});
++  const v=await result.json();
++  assert.equal(v.completed.length,1);
++  assert.equal(v.failedIndex,1);
++  assert.equal(v.upstreamStatus,429);
++  assert.doesNotMatch(JSON.stringify(v),/PRIVATE/);
++  assert.equal((await (await call("getWordPortrait")).json()).upstreamStatus,429);
++  assert.equal(calls.length,2);
++  assert.equal(usage(),103);
++});
++test("concurrent mixed batches and research tools cannot exceed the same daily budget",async t=>{
++  const {call,calls,usage}=budget(t,986,()=>Response.json({...stats,...fixtures.getCorpusConfig}));
++  const responses=await Promise.all(Array.from({length:25},(_,i)=>call(i%3?"batchCount":"getCorpusConfig")));
++  assert.equal(calls.length,14);
++  assert.equal(usage(),1000);
++  const bodies=await Promise.all(responses.map(r=>r.json()));
++  assert.equal(bodies.reduce((n,x)=>n+(x.items?.length??x.completed?.length??(x.code?0:1)),0),14);
++  assert.ok(bodies.some(x=>x.code==="DAILY_LIMIT_REACHED"));
++});
+diff --git a/test/worker.test.js b/test/worker.test.js
+--- a/test/worker.test.js
++++ b/test/worker.test.js
+@@ -42,5 +42,8 @@
+   const listed = (await (await rpc("tools/list")).json()).result.tools;
+   assert.deepEqual(listed.map(t => t.name), ["getCorpusStats", "countWordForm", "countLemma",
+-    "getCorpusStatsDetails", "countByPartOfSpeech", "getLemmaDateStats"]);
++    "getCorpusStatsDetails", "countByPartOfSpeech", "getLemmaDateStats",
++    "getHealth", "getCorpusConfig", "listCorpusAttributes", "getCorpusAttribute", "getLexGrammSearchForm",
++    "getParallelSearchForm", "searchLexGramm", "searchParallel", "getQueryStatistics", "getYearlyDistribution",
++    "getWordPortrait", "getWordPortraitDetails", "compareWordSketches", "batchCount"]);
+   assert.ok(listed.every(t => t.annotations.readOnlyHint && t._meta.securitySchemes[0].type === "noauth"));
+   assert.deepEqual(listed[1].inputSchema.properties.word, {type: "string", minLength: 1, maxLength: 100});
