@@ -1,14 +1,14 @@
 {
-  "deployedAt": "2026-12-19T09:46:29.06772Z",
-  "verifiedAt": "2026-12-19T09:47:14.5514746Z",
+  "deployedAt": "2026-12-19T10:14:49.933309Z",
+  "verifiedAt": "2026-12-19T10:17:27Z",
   "worker": {
     "name": "rnc-public-api-free",
     "plan": "Workers Free",
-    "previousVersion": 8,
-    "version": 10,
+    "previousVersion": 12,
+    "version": 13,
     "trafficPercent": 100,
-    "bundleSha256": "6eac8e411b88f518164d3be582c2a04610c8f430e4e231a1ab290fdf80fea6b9",
-    "codeChange": "DAILY_ATTEMPTS only",
+    "bundleSha256": "fe212eea006393e894fb6d3adb62dc8505ae6b8351c6909ded4b85204cca1860",
+    "codeChange": "Respect upstream backoff and report lower bounds when dated groups lack counts",
     "sameBudgetNamespace": true,
     "sameCounter": true
   },
@@ -23,23 +23,37 @@
       "http": 429,
       "code": "DAILY_LIMIT_REACHED",
       "retryAfter": true
-    }
+    },
+    "sourceThrottle": "Honor Retry-After up to 86400 seconds, default 60 seconds, in memory. Calls paused before a reservation cost no attempts."
   },
   "mcp": {
     "packageVersion": "3.1.1",
     "tools": [
       "getCorpusStats",
       "countWordForm",
-      "countLemma"
+      "countLemma",
+      "getCorpusStatsDetails",
+      "countByPartOfSpeech",
+      "getLemmaDateStats"
     ],
     "corpora": 24,
-    "descriptionsAndSchemasUnchanged": true
+    "mainOnly": [
+      "countByPartOfSpeech",
+      "getLemmaDateStats"
+    ],
+    "originalThreeDescriptionsAndSchemasUnchanged": true,
+    "openAiScan": {
+      "date": "2026-12-19",
+      "published": 6,
+      "findings": 0,
+      "packageResubmitted": false
+    }
   },
   "workerTests": {
     "node": "22.16.0",
     "wrangler": "4.144.0",
     "upstream": "mock",
-    "passed": 17,
+    "passed": 21,
     "failed": 0,
     "skipped": 0,
     "remainingAfter64": 936,
@@ -50,7 +64,8 @@
       "rejectedWith429": 16,
       "simulatedSourceStatus": 500,
       "finalUsed": 1000
-    }
+    },
+    "standaloneQuotaTests": 3
   },
   "live": {
     "healthHttp": 200,
@@ -58,7 +73,7 @@
       {
         "path": "/",
         "http": 200,
-        "sha256": "6c4368cccf28f10fdabac329345c109d25d7320713b5d836bc1ec282e813cecf"
+        "sha256": "0f6353bf73eb04842ab3a7cb788aed8d1bcbf463847667007182d41fd395257c"
       },
       {
         "path": "/terms",
@@ -68,18 +83,205 @@
       {
         "path": "/support",
         "http": 200,
-        "sha256": "4e734cdead6bfb4942397f5a6cf2d781e020e9c71c0693d7fa010c72ac18d0ee"
+        "sha256": "539f5795651f05230c6459cf183072491a1b7be0a6e174a7e55794746a3b3a6a"
+      },
+      {
+        "path": "/privacy",
+        "http": 200,
+        "sha256": "0dc5869421d011cf5fe43aca55c408370a905b2b08cd2d1a374f5357ddc373fb"
       }
     ],
-    "privacyUnchanged": true,
+    "homepageRepositoryLink": "https://github.com/kopotev/rnc-proxy-public",
     "discoveryHttp": 200,
-    "smoke": {
-      "tool": "getCorpusStats",
-      "corpus": "SYNTAX",
-      "textCount": 1392,
-      "sentenceCount": 111213,
-      "wordUsageCount": 1595659
+    "quotaExhaustedForTesting": false,
+    "smokeCasesPassed": 8,
+    "smokeCases": [
+      {
+        "request": {
+          "name": "getLemmaDateStats",
+          "arguments": {
+            "yearFrom": 2000,
+            "corpus": {
+              "type": "MAIN"
+            },
+            "yearTo": 2002,
+            "lemma": "книга",
+            "partOfSpeech": "S"
+          }
+        },
+        "result": {
+          "years": [
+            {
+              "year": 2000,
+              "groups": 68,
+              "multiYearGroups": 67,
+              "groupsWithoutHits": 15,
+              "minimumHits": 4300
+            },
+            {
+              "year": 2001,
+              "groups": 51,
+              "multiYearGroups": 50,
+              "groupsWithoutHits": 10,
+              "minimumHits": 5344
+            },
+            {
+              "year": 2002,
+              "groups": 48,
+              "multiYearGroups": 47,
+              "groupsWithoutHits": 9,
+              "minimumHits": 6548
+            }
+          ]
+        }
+      },
+      {
+        "request": {
+          "name": "getCorpusStats",
+          "arguments": {
+            "corpus": {
+              "type": "SYNTAX"
+            }
+          }
+        },
+        "result": {
+          "textCount": 1392,
+          "sentenceCount": 111213,
+          "wordUsageCount": 1595659
+        }
+      },
+      {
+        "request": {
+          "name": "countLemma",
+          "arguments": {
+            "lemma": "книга",
+            "corpus": {
+              "type": "SYNTAX"
+            }
+          }
+        },
+        "result": {
+          "hits": 749,
+          "texts": 189,
+          "denominatorWords": 1595659,
+          "ipm": 469.3985369054416
+        }
+      },
+      {
+        "request": {
+          "name": "countWordForm",
+          "arguments": {
+            "word": "книги",
+            "corpus": {
+              "type": "SYNTAX"
+            }
+          }
+        },
+        "result": {
+          "hits": 207,
+          "texts": 103,
+          "denominatorWords": 1595659,
+          "ipm": 129.72696547319947
+        }
+      },
+      {
+        "request": {
+          "name": "countLemma",
+          "arguments": {
+            "lemma": "книга",
+            "corpus": {
+              "type": "MAIN"
+            }
+          }
+        },
+        "result": {
+          "hits": 210664,
+          "texts": 27014,
+          "denominatorWords": 426191860,
+          "ipm": 494.2938140582976
+        }
+      },
+      {
+        "request": {
+          "name": "getCorpusStatsDetails",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            }
+          }
+        },
+        "result": {
+          "totals": {
+            "textCount": 140695,
+            "sentenceCount": 34919381,
+            "wordUsageCount": 426191860
+          },
+          "byDisambiguation": {
+            "MANUALLY_DISAMB": {
+              "textCount": 2164,
+              "sentenceCount": 512500,
+              "wordUsageCount": 5986201
+            }
+          }
+        }
+      },
+      {
+        "request": {
+          "name": "countByPartOfSpeech",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            },
+            "partOfSpeech": "S",
+            "match": "lemma",
+            "term": "печь"
+          }
+        },
+        "result": {
+          "hits": 20658,
+          "texts": 6065,
+          "denominatorWords": 426191860,
+          "ipm": 48.47112753397027
+        }
+      },
+      {
+        "request": {
+          "name": "countByPartOfSpeech",
+          "arguments": {
+            "corpus": {
+              "type": "MAIN"
+            },
+            "partOfSpeech": "V",
+            "match": "lemma",
+            "term": "печь"
+          }
+        },
+        "result": {
+          "hits": 12438,
+          "texts": 5040,
+          "denominatorWords": 426191860,
+          "ipm": 29.18403931975613
+        }
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": 10,
+      "deployedAt": "2026-12-19T09:46:29.06772Z",
+      "change": "Raise the shared allowance from 64 to 1000 per UTC day",
+      "bundleSha256": "6eac8e411b88f518164d3be582c2a04610c8f430e4e231a1ab290fdf80fea6b9"
     },
-    "quotaExhaustedForTesting": false
-  }
+    {
+      "version": 11,
+      "deployedAt": "2026-12-19T09:59:29.398511Z",
+      "change": "Add the repository link to the public homepage"
+    },
+    {
+      "version": 12,
+      "deployedAt": "2026-12-19T10:10:08.808962Z",
+      "change": "Direct SYNTAX GET and three bounded numeric lookups",
+      "followUp": "Missing counts in date groups and a source HTTP 429 were observed. Version 13 handles both."
+    }
+  ]
 }

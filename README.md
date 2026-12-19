@@ -2,7 +2,9 @@
 
 ## RNC Public for ChatGPT
 
-[RNC Public](https://rnc-public-api-free.rnc-public-free.workers.dev/) provides corpus totals and single-word counts through three read-only MCP tools. All users share **1,000 RNC API attempts per UTC day**. See the [Public tools, limits and checks](rnc-public/README.md) and [verified release](rnc-public/release-state.json).
+[RNC Public](https://rnc-public-api-free.rnc-public-free.workers.dev/) provides numeric corpus totals and single-word counts. Its MCP server offers **six read-only tools**. All users share **1,000 RNC API attempts per UTC day**. ChatGPT checks new tools individually before making them available.
+
+[Tools, limits and checks](rnc-public/README.md) · [Verified release](rnc-public/release-state.json) · [Проверка с коллегами и обратная связь](rnc-public/PILOT_RU.md)
 
 The MyGPT Actions documentation below, the root OpenAPI files and `wrangler.jsonc` describe the separate `ruscorpora-proxy` service. Keep that configuration separate from `rnc-public-api-free`.
 

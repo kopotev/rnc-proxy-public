@@ -1,0 +1,7 @@
+diff --git a/public-pages/index.html b/public-pages/index.html
+--- a/public-pages/index.html
++++ b/public-pages/index.html
+@@ -34,2 +34,3 @@
+     <p>Once RNC Public MCP is available in your ChatGPT directory, add it and ask for a statistic or count in a specific corpus. For example, ask <q>How many word tokens are in MAIN?</q> You do not need to supply an RNC account or API key. The service runs on Cloudflare Workers Free and shares a limit of 1,000 RNC API attempts per UTC day across all users.</p>
++    <p><a href="https://github.com/kopotev/rnc-proxy-public">RNC Public on GitHub</a> · Tool documentation, release notes and verification scripts.</p>
+     <p><a href="https://ruscorpora.ru/api/v1/openapi.json">Official RNC API specification</a> · <a href="https://ruscorpora.ru/stats">RNC corpus statistics</a></p>
