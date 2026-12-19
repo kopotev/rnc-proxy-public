@@ -1,0 +1,1325 @@
+diff --git a/public-pages/export-data.js b/public-pages/export-data.js
+--- a/public-pages/export-data.js
++++ b/public-pages/export-data.js
+@@ -50,8 +50,9 @@
+   "text","matches","foreign_text","foreign_matches","original_language","translation_language",
+   "translated_author","translated_title","translator","translation_year","source_page","retrieved_utc"];
+ const value=s=>s??"";
+-const cell=s=>{
++export const cell=s=>{
+   const raw=String(value(s));
++  if (typeof s==="number" && Number.isFinite(s)) return '"'+raw+'"';
+   const protect=/^[\s\u0000-\u001f\ufeff]*[=+@\-＝＋＠－]/u.test(raw)||/^[\r\n\t]/.test(raw);
+   return '"'+(protect?"'":"")+raw.replace(/"/g,'""')+'"';
+ };
+diff --git a/public-pages/export.html b/public-pages/export.html
+--- a/public-pages/export.html
++++ b/public-pages/export.html
+@@ -89,9 +89,10 @@
+       </div>
+     </section>
+     <section class="guide">
+-      <h2>Как работает выгрузка</h2>
++      <h2>Выгрузка в браузере</h2>
++      <p>Эта страница сохраняет результаты на вашем устройстве. Для нового запроса в <a href="https://chatgpt.com/plugins/plugin_asdk_app_6b14725a92fc8191885b7e55d076f861">RNC Public</a> задайте условия прямо в чате. Если в чате доступна выгрузка CSV, ссылка на файл действует 24 часа с момента готовности.</p>
+       <ol>
+-        <li>Задайте условия на этом сайте и сохраните ссылку для продолжения. В ней видны слова и фильтры. В ChatGPT создание ссылки пока ожидает дополнительной проверки.</li>
++        <li>Задайте условия на этом сайте и сохраните ссылку для продолжения. В ней видны слова и фильтры.</li>
+         <li>Загрузите первую страницу, чтобы узнать объём. Можно скачать часть или продолжить до последней доступной страницы. Один запрос страницы расходует одну из 1 000 общих попыток в сутки по UTC.</li>
+         <li>Держите вкладку открытой. Результаты сохраняются в этом браузере. Для продолжения откройте ту же ссылку в том же профиле. Удалите локальную копию после скачивания, особенно на общем компьютере.</li>
+       </ol>
+diff --git a/public-pages/index.html b/public-pages/index.html
+--- a/public-pages/index.html
++++ b/public-pages/index.html
+@@ -39,8 +39,11 @@
+     <p>Statistical tools still return numbers only. Ask explicitly for examples. The availability of texts, dates and translations depends on the RNC API. A sketch comparison describes a sample. Absence of a collocate from that sample does not establish a zero count.</p>
+     <p>To compare two or three forms or lemmas in one corpus, request them together. Each item takes one attempt. A comparison stops at the first error. A local service check uses no RNC attempts.</p>
+ 
+-    <h2>Exporting contexts</h2>
+-    <p><a href="/export" lang="ru">Выгрузить контексты в CSV или JSONL</a>. Use the export form on this website. The ChatGPT tool for creating export links is awaiting further review. The link created in your browser contains your search conditions. The first page shows the scale of the job. Continue in your browser and check the coverage report before calling a result complete. One RNC attempt is charged per requested page. The source can limit pages or matches within a document. The export contains the matching passages with available credits.</p>
++    <h2>Results and CSV files in ChatGPT</h2>
++    <p>Ask in the RNC Public chat and read the answer there. Ask for five examples to see up to five. Ask for the next fifteen to continue. A frequency question returns counts even when there are thousands of matches.</p>
++    <p>Request more than 20 rows, all rows of a result, or a CSV of any size. RNC Public can show a preview, coverage and a direct download link in chat once the file is ready. No form or second entry of the search is needed. The three CSV tools are published in ChatGPT. Availability in a specific conversation can depend on the workspace and connected tools.</p>
++    <p lang="ru">Напишите в том же чате «Покажи пять контекстов со словом „книга“» или «Сохрани первые 25 контекстов в CSV». Для готового файла проверьте срок в UTC. Ссылка действует 24 часа с готовности файла и доступна любому, у кого она есть.</p>
++    <p><strong>Anyone with the link can download the CSV for 24 hours after it is ready.</strong> Check the UTC expiry in the chat. Each requested page uses one RNC attempt. Status checks and downloads use none. A partial CSV contains only the rows collected. The source can limit pages or matches within a document.</p>
+     <p>Use <a href="https://ruscorpora.ru/page/corpora-quote">RNC citation guidelines</a>. Cite the author, work, dates and translator when available. Do not treat aligned passages as proof of direct translation.</p>
+     <h2>Using the integration</h2>
+     <p>Add <a href="https://chatgpt.com/plugins/plugin_asdk_app_6b14725a92fc8191885b7e55d076f861">RNC Public in ChatGPT</a> and ask for a statistic or contextual examples in a specific corpus. For example, ask <q>How many word tokens are in MAIN?</q> You do not need to supply an RNC account or API key. The service runs on Cloudflare Workers Free and shares a limit of 1,000 RNC API attempts per UTC day across all users.</p>
+diff --git a/public-pages/privacy.html b/public-pages/privacy.html
+--- a/public-pages/privacy.html
++++ b/public-pages/privacy.html
+@@ -27,11 +27,15 @@
+     <p>A Word Portrait request sends the lemma, optional part of speech and requested type of statistics. The Worker selects years locally for a time series. A sketch comparison sends the two lemmas and part of speech. An optional collocate is matched locally. A health check does not contact the RNC. Choose terms you are comfortable sending to the RNC. The integration does not forward your full chat, ChatGPT account details or contact information. <a href="https://openai.com/policies/">OpenAI policies</a> · <a href="https://ruscorpora.ru/page/privacy">RNC privacy policy</a></p>
+     <p>The publisher's RNC API credential is stored as an encrypted Cloudflare Worker secret. The RNC API may supply excerpts or other data alongside counts. The Worker processes the response in memory. Counts return only numbers and selected labels. Requested examples and export pages can include text written by or about real people, matched words, author, title, dates and translation credits when supplied. Unrelated speaker profiles and raw annotation objects are excluded. The Worker identifies its requests to the RNC with the public service identifier <code>rnc-proxy-chatgpt-public</code>. This identifier is common to all users.</p>
+ 
+-    <h2>Exports on your device</h2>
++    <h2>Temporary CSV files requested in chat</h2>
++    <p>A request for more than 20 rows, all results or an explicit file of any size can start a CSV. A count alone does not start one. During preparation the Public Worker keeps the validated search parameters, a random job identifier, progress, document hashes and the projected results needed for the file in Cloudflare Durable Object storage. Preparation is limited to 24 hours. The integration does not request the full chat or a personal RNC account.</p>
++    <p>A ready or partial CSV, a short preview and the status record are available for <strong>24 hours from file readiness</strong>. The chat shows a direct link and the UTC expiry. Anyone who obtains the link or job identifier can access the result until expiry. Keep both private. The link does not encode the search. A statistics file can contain the search terms and filters. Context files can include excerpts and credits. Do not send sensitive information.</p>
++    <p>Access ends at expiry even if scheduled cleanup is delayed. The Worker schedules automatic removal of the temporary records and file parts. Failed jobs without a file are scheduled for removal after one minute. Expiry does not remove chat messages, browser history, copied links or downloaded copies. Status checks and downloads send only the identifier to the Worker and do not request new corpus pages.</p>
++    <h2>Separate exports on your device</h2>
+     <p>The website builds your search link in the browser. Entering conditions and opening that link do not contact the RNC. A page request sends the search conditions to the Worker. The export link contains a reversible encoding of the search and filters after the # sign. It contains no account credential. The browser does not send the fragment when opening the page, but the link may appear in chat, history and bookmarks. Anyone with the link can see the search and run it independently. Do not share links containing information you want to keep private.</p>
+-    <p>Only when you start or resume retrieval does the page send the search and page settings to the Worker. It retrieves each page from the RNC. The browser saves the projected passages, source details, hashed document identifiers and progress locally in IndexedDB. These records persist until you remove the local copy, clear site data or the browser evicts them. Use the removal control under the export settings on shared devices. The Worker does not host your completed files. A downloaded report includes the search itself.</p>
++    <p>Only when you start or resume retrieval does the page send the search and page settings to the Worker. It retrieves each page from the RNC. The browser saves the projected passages, source details, hashed document identifiers and progress locally in IndexedDB. These records persist until you remove the local copy, clear site data or the browser evicts them. Use the removal control under the export settings on shared devices. This earlier browser workflow saves completed files on your device. A downloaded report includes the search itself.</p>
+     <h2>Storage and hosting</h2>
+-    <p>The server's only persistent request-derived record is a shared counter with the UTC day and the total number of RNC API attempts. The Worker does not store individual searches, results, corpus excerpts, or user identifiers. Worker observability is turned off. Cloudflare hosts the integration and its static pages and processes connection information, such as IP addresses and HTTP headers, to deliver and protect its services. The export page runs first-party JavaScript. These pages use no third-party analytics scripts and do not set cookies. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare privacy policy</a></p>
++    <p>In addition to temporary CSV records, the Worker stores a shared counter with the UTC day and total number of RNC API attempts. It maintains no per-user query history. Worker observability is turned off. Cloudflare hosts the integration and its static pages and processes connection information, such as IP addresses and HTTP headers, to deliver and protect its services. The export page runs first-party JavaScript. These pages use no third-party analytics scripts and do not set cookies. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare privacy policy</a></p>
+ 
+     <h2>Support and data requests</h2>
+     <p>If you email the publisher, they receive your email address, message, and anything you attach. The publisher uses this information to respond and investigate issues. Email providers may process the correspondence to deliver or store it. Contact the publisher for information about retention of a particular message.</p>
+diff --git a/public-pages/support.html b/public-pages/support.html
+--- a/public-pages/support.html
++++ b/public-pages/support.html
+@@ -29,10 +29,13 @@
+     <p>A source HTTP 429 means that the RNC has asked for a pause. Wait for the indicated number of seconds before trying again. The Worker does not retry automatically. This can happen before the project reaches its daily limit.</p>
+     <p>Each item in a batch consumes one attempt when sent. A failed batch may include completed results in request order and <code>failedIndex</code> counting from zero. Do not repeat completed items. A health check only tests the public service. It does not check the RNC connection or show remaining capacity.</p>
+ 
+-    <h2>Examples and full export</h2>
++    <h2>Examples and CSV downloads in chat</h2>
+     <p>Ask for five examples with author, work and year. To see the next fifteen, refer to the same search in the same conversation. A change to the first results stops the continuation to avoid repeating examples. For bilingual examples, specify the language and a term on each side.</p>
+-    <p>Open the <a href="/export">export form</a> on this site, choose your query and inspect the conditions. The form creates a link locally. The export link tool in ChatGPT is awaiting further review. Request the first page, then choose whether to continue. CSV is suitable for spreadsheets. JSONL preserves the text, hit lists and credits as structured data. The accompanying report records the search and any coverage gaps. A context may contain several matches. The API can cap the number of matches within each text or the number of pages.</p>
+-    <p>Keep this tab open while collecting pages. Reopen the same link in the same browser profile to resume. Browser storage limits and deleting site data may interrupt recovery. If the RNC times out, wait and resume from the page that failed. The page can save what has arrived, mark it as partial, or remove that search's local data. Downloads already made remain on your device.</p>
++    <p>With the CSV tools enabled, ask in this same chat for more than 20 rows, all results, or a file of any size. For example, ask <q lang="ru">Выгрузи первые 30 контекстов в CSV</q>. A large hit count alone does not start a download. For a table of statistics use the same search terms and requested date range.</p>
++    <p>While a file is being prepared, use the status button or ask about the same export in chat. Checking status uses no RNC requests. When ready, the chat provides a direct download link and its exact UTC expiry. Anyone with this link can download for 24 hours from readiness. Keep the link private. After expiry ask for a new file, which may use new RNC requests.</p>
++    <p>The CSV uses UTF-8 and commas. A single context can contain several matches. If source limits, a quota or an error interrupt retrieval, the file can be partial. Check the coverage and date before citing it. For a numbered sample, receiving every requested row and verifying the entire corpus are separate checks. If file tools are missing, check that RNC Public is connected in this conversation and available in your workspace. No registration on this site is required.</p>
++    <h2>Earlier website exports</h2>
++    <p>A saved website search link still uses local browser storage. Resume that older search in the same browser profile. Clearing site data can remove it. Its local CSV or JSONL copies and files already downloaded to your device have no server link expiry.</p>
+     <h2>Reading results</h2>
+     <p>For a filtered count, IPM uses the reported subcorpus size. Word Portrait statistics have a different source. Overlapping date groups can count in several years. A lower bound is not an exact result. Bilingual hits do not prove a translation. A missing item in a sketch sample does not prove absence from the corpus.</p>
+     <p>For feedback, use the support email or the <a href="https://github.com/kopotev/rnc-proxy-public/blob/main/rnc-public/PILOT_RU.md">Russian test guide</a>. GitHub issues are public. Use non-sensitive examples only.</p>
+diff --git a/public-pages/terms.html b/public-pages/terms.html
+--- a/public-pages/terms.html
++++ b/public-pages/terms.html
+@@ -23,8 +23,11 @@
+     <p>Mihail Kopotev independently publishes this integration for research, teaching, and general reference. The publisher does not charge to use it. Use of ChatGPT remains subject to your account or workspace settings and to <a href="https://openai.com/policies/">OpenAI's terms</a>.</p>
+ 
+     <h2>Service scope and availability</h2>
+-    <p>Use this service for counts, filtered searches, recognized field codes, Word Portrait statistics, sketch comparisons and requested concordance examples through the official Russian National Corpus (RNC) API. The export form creates a link with your search criteria. You choose when to retrieve the results and save them in your browser. Availability and counts depend on the corpus and API. All users share a project limit of 1,000 RNC API attempts per UTC day. Each outbound request counts, including failed requests and timeouts. A batch uses up to three attempts, one per item. One page of an export uses one attempt. A preview returns up to five contexts and a continuation up to fifteen more. The service displays matching excerpts with available credits. It does not retrieve full works. The RNC may limit the number of pages, documents or matches. Check the coverage report before relying on completeness. The local service check uses none. Do not circumvent usage limits or disrupt the service.</p>
++    <p>Use this service for counts, filtered searches, recognized field codes, Word Portrait statistics, sketch comparisons and requested concordance examples through the official Russian National Corpus (RNC) API. In ChatGPT, ask for a count, examples or a CSV. Availability of each tool depends on ChatGPT checks and your workspace. Availability and counts depend on the corpus and API. All users share a project limit of 1,000 RNC API attempts per UTC day. Each outbound request counts, including failed requests and timeouts. A batch uses up to three attempts, one per item. One page of an export uses one attempt. A preview returns up to five contexts and a continuation up to fifteen more. The service displays matching excerpts with available credits. It does not retrieve full works. The RNC may limit the number of pages, documents or matches. Check the coverage report before relying on completeness. The local service check uses none. Do not circumvent usage limits or disrupt the service.</p>
+ 
++    <h2>Temporary CSV files</h2>
++    <p>When available, a request for more than 20 rows, all results or an explicit export of any size starts a CSV. A frequency count alone does not start an export. Check the preview and coverage in chat. An incomplete result can produce a partial file. Preparation can stop on a source error, a change to the result order, a quota, a 24-hour preparation limit or a storage limit of 128 MiB per file or 384 MiB across files. The service can be busy while other jobs are running.</p>
++    <p>Anyone with the download link can access the file until its stated expiry, 24 hours after readiness. Keep the link private. Downloads and status checks do not contact the RNC. A new search or export can use the shared allowance. You are responsible for downloaded copies. Saved website searches use separate local storage in your browser.</p>
+     <h2>Use and citation of results</h2>
+     <p>Numbers can change as the RNC updates its corpora. For research that depends on a result, verify it with the original source. Cite the Russian National Corpus, the selected corpus and the date you accessed it. Retain the author, work, dates and translation credits supplied with examples. The availability of a passage does not itself grant permission to republish it. Use and reuse of RNC materials are subject to the RNC's terms and applicable rights. <a href="https://ruscorpora.ru/page/corpora-quote">How to cite the RNC</a> · <a href="https://ruscorpora.ru/page/terms/">RNC terms of use</a></p>
+ 
+diff --git a/src/budget.js b/src/budget.js
+--- a/src/budget.js
++++ b/src/budget.js
+@@ -1,4 +1,6 @@
+-import {parseOperation, statisticsTools,exportPageSchema} from "./schema.js";
++import {parseOperation, statisticsTools,exportPageSchema,CORPORA} from "./schema.js";
++import {csvActions,csvTools} from "./csv-contract.js";
++import {CsvStore} from "./csv-store.js";
+ import {pageOperation} from "./context-query.js";
+ import {fetchAggregates, PublicError, readBoundedJson} from "./upstream.js";
+ import {operations as nativeOperations} from "./native/operations.js";
+@@ -76,12 +78,51 @@
+ export class PublicBudget {
+   constructor(state, env) {
+     this.env = env;
++    this.state=state;
+     this.pauseUntil = 0;
+     this.sql = state.storage.sql;
+     this.sql.exec("CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY CHECK(id=1), day INTEGER NOT NULL, n INTEGER NOT NULL)");
+   }
++  csv() {
++    return this.files??=new CsvStore(this.state,async (op,page,docsPerPage)=>{
++      const a=op.arguments;
++      if (op.name==="exportStatistics" && a.sourceTool==="getHealth") {
++        return Response.json({available:1,declaredCorpora:CORPORA.length,sharedDailyAttempts:DAILY_ATTEMPTS});
++      }
++      const contexts=op.name==="exportContexts";
++      const {maxRows,...search}=a;
++      const body=contexts?{...search,page,docsPerPage}:{name:a.sourceTool,arguments:a.parameters};
++      // Re-use the exact validation, rate limiting, credential checks and
++      // projection path of normal Public lookups. The token stays in env.
++      return this.fetch(new Request("https://budget.internal/"+(contexts?"export-page":"attempt"),{
++        method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}));
++    });
++  }
++  async alarm() {await this.csv().alarm();}
+   async fetch(request) {
+     const url = new URL(request.url);
++    const file=url.pathname.match(/^\/csv\/([0-9a-f]{48})\.csv$/);
++    const create=url.pathname==="/csv-start",status=url.pathname==="/csv-status";
++    if (file || create || status) {
++      if (this.env.PUBLIC_NATIVE_API!==undefined || url.search || (file?!["GET","HEAD"].includes(request.method):request.method!=="POST"))
++        return new Response(null,{status:404});
++      if (this.env.PUBLIC_ENABLED!=="true") return Response.json({code:"SERVICE_UNAVAILABLE"},{status:503});
++      if (file) return this.csv().download(file[1],request.method);
++      let op;
++      try {op=parsePublicOperation(await readBoundedJson(request,requestBodyLimit(this.env)),this.env);} catch {}
++      if (!op || (create?!csvActions.has(op.name):op.name!=="getCsvExport"))
++        return Response.json({code:"INVALID_ARGUMENTS"},{status:400});
++      if (status)return this.csv().status(op.arguments.jobId);
++      if (op.name!=="exportStatistics" || op.arguments.sourceTool!=="getHealth") {
++        if(typeof this.env.RUSCORPORA_TOKEN!=="string" || !this.env.RUSCORPORA_TOKEN.trim() || /[\r\n]/.test(this.env.RUSCORPORA_TOKEN))
++          return Response.json({code:"SERVICE_UNAVAILABLE"},{status:503});
++        const used=this.sql.exec("SELECT day,n FROM usage WHERE id=1").toArray()[0];
++        const today=Math.floor(Date.now()/86400000);
++        if(used && (used.day>today || used.day===today && used.n>=DAILY_ATTEMPTS))
++          return Response.json({code:"DAILY_LIMIT_REACHED",resetAt:nextReset()},{status:429});
++      }
++      return this.csv().start(op);
++    }
+     const page=url.pathname==="/export-page" && this.env.PUBLIC_NATIVE_API===undefined;
+     if (request.method !== "POST" || (!page && url.pathname !== "/attempt") || url.search) return new Response(null, {status: 404});
+     if (this.env.PUBLIC_ENABLED !== "true" || typeof this.env.RUSCORPORA_TOKEN !== "string" ||
+@@ -99,7 +140,7 @@
+     catch { /* Fail closed before reservation. */ }
+     if (!operation) return Response.json({code: "INVALID_ARGUMENTS"}, {status: 400});
+     // getHealth is a local MCP operation, never an upstream budget request.
+-    if (operation.name==="getHealth" || operation.name==="exportContexts") return Response.json({code:"INVALID_ARGUMENTS"},{status:400});
++    if (operation.name==="getHealth" || csvTools.has(operation.name)) return Response.json({code:"INVALID_ARGUMENTS"},{status:400});
+     const completed=[];
+     try {
+       const admitAttempt = () => {
+diff --git a/src/context-query.js b/src/context-query.js
+--- a/src/context-query.js
++++ b/src/context-query.js
+@@ -83,8 +83,10 @@
+       inputSchema:preview(parallel),
+     }],
+     ["exportContexts",{
+-      description:"Only for an explicit full export request. Build a link to the RNC Public page for a resumable CSV or JSONL export of all available concordance pages. No corpus calls or stored job until the user starts retrieval in their browser. The URL fragment contains search terms and filters. Check final coverage before claiming completeness.",
+-      inputSchema:search,
++      title:"RNC contexts as CSV",
++      description:"Create a CSV of matching monolingual or aligned PARA contexts with credits. Use only if the user requests more than 20 rows, all contexts or an explicit export of any size. Use maxRows for the number REQUESTED, omit for all. A high hit count alone is not an export request. Each page uses the shared RNC allowance. Show the summary and up to five examples in chat. Link access lasts 24 hours from readiness for anyone with the link. Include the UTC expiry and any gaps. For a pending job use getCsvExport.",
++      inputSchema:z.strictObject({...common,maxRows:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
++        .optional().describe("Requested number of CSV rows, including small explicit exports. Omit only for all available contexts.")}).refine(valid),
+     }],
+   ];
+   return {tools,exportPage:z.strictObject({...common,
+diff --git a/src/csv-contract.js b/src/csv-contract.js
+new file mode 100644
+--- /dev/null
++++ b/src/csv-contract.js
+@@ -0,0 +1,46 @@
++import {z} from "zod";
++
++export const csvActions=new Set(["exportContexts","exportStatistics"]);
++export const csvTools=new Set([...csvActions,"getCsvExport"]);
++export const validCsvId=/^[0-9a-f]{48}$/;
++const id=z.string().regex(validCsvId);
++const count=z.number().int().nonnegative();
++const record=z.record(z.string(),z.unknown());
++export const csvResult=z.strictObject({
++  jobId:id,kind:z.enum(["contexts","statistics"]),status:z.enum(["preparing","ready","partial","failed"]),
++  corpus:z.string(),sourceTool:z.string(),createdAt:z.string(),requestedRows:count.optional(),
++  rows:count,pages:count,totalPages:count.optional(),totalHits:count.optional(),totalDocuments:count.optional(),
++  complete:z.boolean(),requestSatisfied:z.boolean(),limitedToRequest:z.boolean().optional(),
++  summary:z.string(),warnings:z.array(z.string()),preview:z.array(record).max(5),retentionHours:z.literal(24),
++  nextCheckAfterSeconds:count.optional(),readyAt:z.string().optional(),expiresAt:z.string().optional(),
++  fileName:z.string().optional(),downloadUrl:z.string().optional(),bytes:count.optional(),
++  code:z.string().optional(),resetAt:z.string().optional(),retryAfterSeconds:count.optional(),
++  sourceStatus:count.optional(),result:record.optional(),
++});
++
++export function csvContracts(standard) {
++  // Declare a bounded union of the known input fields. Re-validate against
++  // the exact selected tool's schema before accepting or storing any input.
++  const allowed=new Map(standard.filter(([name])=>!["getContexts","getParallelContexts","exportContexts"].includes(name))
++    .map(([name,{inputSchema}])=>[name,inputSchema]));
++  const fields={};
++  for (const schema of allowed.values()) for (const [k,v] of Object.entries(schema.shape)) {
++    if (!Object.hasOwn(fields,k)) fields[k]=v.optional();
++  }
++  const input=z.strictObject({
++    sourceTool:z.enum([...allowed.keys()]).describe("The numeric RNC tool for the requested statistics. Never use a context tool here."),
++    parameters:z.strictObject(fields).describe("Use exactly that tool's original inputs. Do not send a conversation, a result table, URLs or file contents."),
++  }).refine(v=>allowed.get(v.sourceTool)?.safeParse(v.parameters).success===true);
++  return [
++    ["exportStatistics",{
++      title:"RNC statistics as CSV",
++      description:"Create a CSV for one RNC statistics request when the user asks for a file, all rows of a table, or more than 20 rows. Use the same sourceTool and parameters. For simple counts or small samples without an export request use the original tool. A fresh lookup uses the shared quota. Returns an in-chat summary and a direct link available to anyone with it for 24 hours after readiness. Show the UTC expiry. Use getCsvExport for a pending job.",
++      inputSchema:input,
++    }],
++    ["getCsvExport",{
++      title:"RNC CSV status and download",
++      description:"Check one CSV created by exportContexts or exportStatistics using the exact returned jobId. No new corpus lookup. Show progress or the direct CSV link, coverage and exact UTC expiry in this chat. Anyone with the link can download until expiry. A partial CSV must be labelled as partial. Never invent an ID or a link.",
++      inputSchema:z.strictObject({jobId:id.describe("Copy jobId from this chat's export result.")}),
++    }],
++  ];
++}
+diff --git a/src/csv-results.js b/src/csv-results.js
+new file mode 100644
+--- /dev/null
++++ b/src/csv-results.js
+@@ -0,0 +1,142 @@
++import {advance,emptyState,serialise,csvHeader,cell} from "../public-pages/export-data.js";
++import {EXPORT_ORIGIN} from "./context-query.js";
++import {PublicError} from "./numeric.js";
++
++export const DAY=86400000;
++export const nextPageMs=13000;
++export const makeId=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,"0")).join("");
++const date=ms=>new Date(ms).toISOString();
++const validCount=x=>Number.isSafeInteger(x)&&x>=0?x:undefined;
++const warn=msg=>{throw new PublicError(msg,409);};
++
++function shortText(s,max) {
++  const part=String(s??"").slice(0,max);
++  return part.length<s?.length?part.replace(/[\uD800-\uDBFF]$/,"")+"…":part;
++}
++function sample(row,index) {
++  const s=row.source,t=s.translation;
++  return {number:index,author:s.author,title:s.title,year:s.year,citation:s.citation,
++    text:shortText((row.russian??row).text,360),
++    ...(row.foreign?{foreign:shortText(row.foreign.text,360),translator:t?.translator,
++      translationTitle:t?.title,translationYear:t?.year}:{})};
++}
++
++export function beginJob(op,now=Date.now()) {
++  const a=op.arguments, kind=op.name==="exportContexts"?"contexts":"statistics";
++  const corpus=kind==="contexts"?a.corpus:a.parameters.corpus;
++  return {id:makeId(),created:now,kind,op,sourceTool:kind==="contexts"?op.name:a.sourceTool,
++    corpus:corpus?corpus.type+(corpus.lang?"/"+corpus.lang:""):"RNC",
++    requested:a.maxRows,status:"preparing",state:emptyState(10),rows:0,bytes:0,chunks:0,
++    preview:[],warnings:[],due:now,locked:false,limitReached:false};
++}
++export function finish(job,now=Date.now(),issue) {
++  job.locked=false;
++  delete job.op;
++  if (issue) {
++    job.code=issue.code??"CSV_INTERRUPTED";
++    if(issue.resetAt)job.resetAt=issue.resetAt;
++    if(issue.retryAfterSeconds>0)job.retryAfterSeconds=issue.retryAfterSeconds;
++    if(Number.isSafeInteger(issue.upstreamStatus))job.upstreamStatus=issue.upstreamStatus;
++    job.warnings.push(job.code);
++  }
++  job.status=issue?(job.chunks?"partial":"failed"):
++    job.state.complete||job.limitReached?"ready":"partial";
++  if (job.status==="partial"&&!job.warnings.length) job.warnings.push("COVERAGE_UNVERIFIED");
++  job.finished=now;
++  job.due=now+(job.status==="failed"?60000:DAY);
++  return job;
++}
++export function addContextPage(job,data,now=Date.now()) {
++  const {corpus}=job.op.arguments;
++  let next;
++  try { next=advance(job.state,data); } catch { warn("CSV_SOURCE_CHANGED"); }
++  if (new Set(data.documents.filter(Boolean)).size!==data.documents.filter(Boolean).length) warn("CSV_DUPLICATE_DOCUMENT");
++  const count=job.requested===undefined?data.rows.length:Math.min(data.rows.length,job.requested-job.rows);
++  const clipped=count<data.rows.length;
++  let csv=job.chunks?"":csvHeader();
++  const stamp=date(now);
++  for (let i=0;i<count;i++) {
++    const row=data.rows[i];
++    const index=job.rows+i+1;
++    csv+=serialise(row,index,corpus,data.page+1,stamp,"csv");
++    if (job.preview.length<Math.min(job.requested??5,5)) job.preview.push(sample(row,index));
++  }
++  job.state=next;
++  job.rows+=count;
++  job.result=next.expected;
++  job.warnings=[...next.issues];
++  if (clipped) job.state.complete=false;
++  // Meeting a finite request is distinct from exhausting the corpus.
++  if (job.requested!==undefined&&job.rows===job.requested) {
++    // A requested sample can be complete even when the source provides
++    // fewer passages than hits for some documents. Keep all source warnings
++    // and never use this to claim an exhaustive export.
++    job.limitReached=!next.complete;
++  }
++  job.locked=false;
++  job.due=now+nextPageMs;
++  if (next.done||job.rows===job.requested) finish(job,now);
++  return csv;
++}
++function flatten(value,out={},prefix="") {
++  for (const [field,v] of Object.entries(value)) {
++    const key=prefix?prefix+"."+field:field;
++    if (v!==null&&typeof v==="object")flatten(v,out,key);
++    else out[key]=v;
++  }
++  return out;
++}
++export function addStatistics(job,result,now=Date.now()) {
++  const {sourceTool,parameters}=job.op.arguments;
++  let rows;
++  if (Array.isArray(result.years)) {
++    const byYear=new Map(result.years.map(row=>[row.year,row]));
++    rows=[];
++    for (let year=parameters.yearFrom;year<=parameters.yearTo;year++) {
++      const row=byYear.get(year);
++      rows.push(row?{...row,availability:row.minimumHits!==undefined?"lower_bound":"reported"}:
++        {year,availability:"unavailable"});
++    }
++    if (rows.some(row=>row.availability==="unavailable")) job.warnings.push("MISSING_YEARS");
++  } else if (Array.isArray(result.items)) {
++    rows=result.items.map((r,i)=>({...parameters.queries[i],...flatten(r)}));
++  } else if (sourceTool==="getWordPortraitDetails") {
++    rows=Object.entries(result.groups).map(([label,counts])=>({label,...counts,omittedGroups:result.omittedGroups}));
++    if (result.omittedGroups) job.warnings.push("OMITTED_GROUPS");
++  } else if (sourceTool==="getCorpusAttribute") {
++    rows=Object.keys(result.values).map(value=>({value,optionCount:result.optionCount}));
++  } else if (sourceTool==="listCorpusAttributes") {
++    rows=Object.keys(result.fields).map(field=>({field,withStats:result.withStats[field],sourceFieldCount:result.sourceFieldCount}));
++  } else rows=[flatten(result)];
++  const meta={source_tool:sourceTool,corpus:job.corpus,parameters:JSON.stringify(parameters),retrieved_utc:date(now)};
++  const keys=[...new Set(rows.flatMap(r=>Object.keys(r)))];
++  const lines=[[...Object.keys(meta),...keys],...rows.map(r=>[...Object.values(meta),...keys.map(k=>r[k])])];
++  job.preview=rows.slice(0,5);
++  job.rows=rows.length;
++  // A complete CSV of a table may itself contain missing source values or lower bounds.
++  if (rows.some(r=>Object.hasOwn(r,"minimumHits"))) job.warnings.push("LOWER_BOUNDS_IN_TABLE");
++  job.state={next:1,total:1,complete:true};
++  job.result=rows.length<=5?result:{rows:rows.length,...(result.missingYears?.length?{missingYears:result.missingYears}:{})};
++  finish(job,now);
++  return "\ufeff"+lines.map(line=>line.map(cell).join(",")+"\r\n").join("");
++}
++
++export function describe(job,now=Date.now()) {
++  const pending=job.status==="preparing",file=job.status==="ready"||job.status==="partial";
++  const total=job.state.expected??{};
++  const readyAt=file?date(job.finished):undefined,expiresAt=file?date(job.finished+DAY):undefined;
++  const name="rnc-"+job.corpus.replace("/","-")+"-"+job.kind+(job.status==="partial"?"-partial":"")+"-"+job.id.slice(0,8)+".csv";
++  const summary=pending?"CSV готовится. Файл будет доступен 24 часа после готовности.":
++    file?(job.status==="partial"?"CSV неполный. ":job.limitReached?"CSV содержит запрошенную выборку. ":"CSV готов. ")+
++      "Строк — "+job.rows+". "+(job.limitReached&&job.warnings.length?"Полнота всей выдачи НКРЯ не подтверждена. ":"")+
++      "Скачать может любой обладатель ссылки в течение 24 часов, до "+expiresAt.slice(0,19).replace("T"," ")+" UTC.":
++    "Файл не создан. Полученные данные не заменены нулями.";
++  return {jobId:job.id,kind:job.kind,status:job.status,corpus:job.corpus,sourceTool:job.sourceTool,createdAt:date(job.created),
++    requestedRows:job.requested,rows:job.rows,pages:job.state.next,totalPages:validCount(job.state.total),
++    totalHits:validCount(total.hits),totalDocuments:validCount(total.texts),
++    complete:job.status==="ready"&&job.state.complete===true,requestSatisfied:job.status==="ready",
++    limitedToRequest:job.limitReached,summary,warnings:job.warnings,preview:job.preview,retentionHours:24,
++    result:job.result,code:job.code,sourceStatus:job.upstreamStatus,retryAfterSeconds:job.retryAfterSeconds,resetAt:job.resetAt,
++    ...(pending?{nextCheckAfterSeconds:job.locked?15:Math.max(15,Math.min(60,Math.ceil((job.due-now)/1000)))}:{}),
++    ...(file?{readyAt,expiresAt,fileName:name,downloadUrl:EXPORT_ORIGIN+"/csv/"+job.id+".csv",bytes:job.bytes}:{})};
++}
+diff --git a/src/csv-store.js b/src/csv-store.js
+new file mode 100644
+--- /dev/null
++++ b/src/csv-store.js
+@@ -0,0 +1,159 @@
++import {beginJob,addContextPage,addStatistics,finish,describe,DAY} from "./csv-results.js";
++import {validCsvId} from "./csv-contract.js";
++import {PublicError} from "./numeric.js";
++
++const CHUNK=256*1024,FILE_LIMIT=128*1024*1024,STORE_LIMIT=384*1024*1024;
++const WATCHDOG=180000;
++const headers={"Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff",
++  "Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow, noarchive","Content-Security-Policy":"default-src 'none'"};
++const missing=()=>new Response(null,{status:404,headers});
++const error=(code,status)=>Response.json({code},{status,headers});
++const checkCapacity=(flag)=>{if(flag)throw new PublicError("CSV_STORAGE_LIMIT",503);};
++const encoder=new TextEncoder();
++
++// One existing SQLite Durable Object. An alarm advances at most one page.
++// Claim before making any request. A restart can leave an interrupted job,
++// never a reason to spend the same reserved attempt twice.
++export class CsvStore {
++  constructor(state,lookup) {
++    this.state=state;
++    this.storage=state.storage;
++    this.sql=state.storage.sql;
++    this.lookup=lookup;
++    this.sql.exec("CREATE TABLE IF NOT EXISTS csv_jobs(id TEXT PRIMARY KEY, due INTEGER NOT NULL, size INTEGER NOT NULL, active INTEGER NOT NULL, info TEXT NOT NULL) WITHOUT ROWID");
++    this.sql.exec("CREATE INDEX IF NOT EXISTS csv_due ON csv_jobs(due)");
++    this.sql.exec("CREATE TABLE IF NOT EXISTS csv_space(id INTEGER PRIMARY KEY, n INTEGER, bytes INTEGER, running INTEGER)");
++    this.sql.exec("INSERT OR IGNORE INTO csv_space(id,n,bytes,running) VALUES(1,0,0,0)");
++    this.sql.exec("CREATE TABLE IF NOT EXISTS csv_parts(owner TEXT, n INTEGER, data BLOB NOT NULL, PRIMARY KEY(owner,n)) WITHOUT ROWID");
++    this.sql.exec("CREATE TABLE IF NOT EXISTS csv_docs(owner TEXT, doc TEXT, PRIMARY KEY(owner,doc)) WITHOUT ROWID");
++  }
++  one(q,...args) {return this.sql.exec(q,...args).toArray()[0];}
++  load(id) {
++    const row=this.one("SELECT info FROM csv_jobs WHERE id=?",id);
++    return row?JSON.parse(row.info):null;
++  }
++  // Keep O(1) accounting. Polling, admission and a page append must not
++  // scan all live files on the Free plan.
++  account(id,present,bytes,running) {
++    const old=this.one("SELECT size,active FROM csv_jobs WHERE id=?",id);
++    this.sql.exec("UPDATE csv_space SET n=n+?,bytes=bytes+?,running=running+? WHERE id=1",
++      present-Number(!!old),bytes-(old?.size??0),running-(old?.active??0));
++  }
++  save(j) {
++    this.account(j.id,1,j.bytes,Number(j.status==="preparing"));
++    this.sql.exec("INSERT OR REPLACE INTO csv_jobs(id,due,size,active,info) VALUES(?,?,?,?,?)",
++      j.id,j.due,j.bytes,Number(j.status==="preparing"),JSON.stringify(j));
++  }
++  erase(id) {
++    this.storage.transactionSync(()=>{
++      this.account(id,0,0,0);
++      this.sql.exec("DELETE FROM csv_parts WHERE owner=?",id);
++      this.sql.exec("DELETE FROM csv_docs WHERE owner=?",id);
++      this.sql.exec("DELETE FROM csv_jobs WHERE id=?",id);
++    });
++  }
++  capacity() {return this.one("SELECT n,bytes,running FROM csv_space WHERE id=1");}
++  async schedule() {
++    const row=this.one("SELECT due FROM csv_jobs ORDER BY due LIMIT 1");
++    if (row) await this.storage.setAlarm(Math.max(Date.now()+500,row.due));
++  }
++  async start(op) {
++    const used=this.capacity();
++    if (used.running>=8 || used.n>=2048 || used.bytes>=STORE_LIMIT) return error("CSV_BUSY",503);
++    const j=beginJob(op);
++    this.claim(j);
++    await this.schedule();
++    const work=this.process(j);
++    this.state.waitUntil(work);
++    // Warm requests usually finish in the initial response. A slow search
++    // continues in the DO and the same jobId can be read without new searches.
++    let timer;
++    try {
++      await Promise.race([work,new Promise(r=>{timer=setTimeout(r,5000);})]);
++    } finally {clearTimeout(timer);}
++    return this.status(j.id);
++  }
++  claim(j) {
++    j.locked=true;
++    j.due=Date.now()+WATCHDOG;
++    this.save(j);
++  }
++  async process(j) {
++    const id=j.id;
++    try {
++      const response=await this.lookup(j.op,j.state.next,j.state.size);
++      const data=await response.json();
++      const current=this.load(id);
++      if (!current?.locked || current.due!==j.due) return;
++      if (!response.ok && !data.completed?.length) {
++        this.save(finish(current,Date.now(),data));
++        return;
++      }
++      this.storage.transactionSync(()=>{
++        if (j.kind==="contexts") {
++          for (const doc of data.documents) if (doc) {
++            if (this.one("SELECT 1 FROM csv_docs WHERE owner=? AND doc=?",id,doc))
++              throw new PublicError("CSV_DUPLICATE_DOCUMENT",409);
++            this.sql.exec("INSERT INTO csv_docs(owner,doc) VALUES(?,?)",id,doc);
++          }
++        }
++        const body=j.kind==="contexts"?addContextPage(current,data):
++          addStatistics(current,response.ok?data:{items:data.completed});
++        const bytes=encoder.encode(body);
++        checkCapacity(current.bytes+bytes.length>FILE_LIMIT || this.capacity().bytes+bytes.length>STORE_LIMIT);
++        for (let i=0;i<bytes.length;i+=CHUNK)
++          this.sql.exec("INSERT INTO csv_parts(owner,n,data) VALUES(?,?,?)",
++            id,current.chunks++,bytes.slice(i,i+CHUNK).buffer);
++        current.bytes+=bytes.length;
++        if(!response.ok)finish(current,Date.now(),data);
++        if(current.status!=="preparing")this.sql.exec("DELETE FROM csv_docs WHERE owner=?",id);
++        this.save(current);
++      });
++    } catch (e) {
++      const old=this.load(id);
++      if (old?.locked && old.due===j.due) this.save(finish(old,Date.now(),{
++        code:e instanceof PublicError?e.code:"CSV_INTERRUPTED"}));
++    } finally {await this.schedule();}
++  }
++  async alarm() {
++    for(let i=0;i<16;i++) {
++      const row=this.one("SELECT id FROM csv_jobs WHERE due<=? ORDER BY due LIMIT 1",Date.now());
++      if (!row) break;
++      const j=this.load(row.id);
++      if (j.status!=="preparing") {this.erase(j.id);continue;}
++      if (j.locked || Date.now()-j.created>=DAY) {
++        this.save(finish(j,Date.now(),{code:j.locked?"CSV_INTERRUPTED":"CSV_TIME_LIMIT"}));
++        continue;
++      }
++      this.claim(j);
++      await this.schedule();
++      await this.process(j);
++      return;
++    }
++    await this.schedule();
++  }
++  active(id) {
++    const j=validCsvId.test(id)?this.load(id):null;
++    return j && (j.status==="preparing" || j.due>Date.now())?j:null;
++  }
++  status(id) {
++    const job=this.active(id);
++    return job?Response.json(describe(job),{headers}):error("CSV_EXPIRED_OR_UNKNOWN",404);
++  }
++  download(id,method) {
++    const j=this.active(id);
++    if (!j || !["ready","partial"].includes(j.status) || !["GET","HEAD"].includes(method)) return missing();
++    const {fileName}=describe(j);
++    let n=0;
++    const body=method==="HEAD"?null:new ReadableStream({
++      pull:controller=>{
++        if (n>=j.chunks) {controller.close();return;}
++        const part=this.one("SELECT data FROM csv_parts WHERE owner=? AND n=?",id,n++);
++        if(!part) {controller.error(new Error("CSV unavailable"));return;}
++        controller.enqueue(new Uint8Array(part.data));
++      },
++    });
++    return new Response(body,{headers:{...headers,"Content-Type":"text/csv; charset=utf-8",
++      "Content-Disposition":'attachment; filename="'+fileName+'"'}});
++  }
++}
+diff --git a/src/csv-widget.js b/src/csv-widget.js
+new file mode 100644
+--- /dev/null
++++ b/src/csv-widget.js
+@@ -0,0 +1,168 @@
++import {EXPORT_ORIGIN} from "./context-query.js";
++
++export const csvUri="ui://rnc-public/csv/v1.html";
++export const csvMime="text/html;profile=mcp-app";
++export const csvResourceMeta={
++  ui:{domain:EXPORT_ORIGIN,prefersBorder:true,csp:{connectDomains:[],resourceDomains:[]}},
++  "openai/widgetCSP":{connect_domains:[],resource_domains:[],redirect_domains:[EXPORT_ORIGIN]},
++  "openai/widgetDomain":EXPORT_ORIGIN,
++  "openai/widgetDescription":"RNC CSV preview and progress. Download available for 24 hours after readiness. Keep the link, expiry and coverage in the chat too.",
++};
++export function csvMeta(status) {
++  return {ui:{resourceUri:csvUri,visibility:status?["model","app"]:["model"]},
++    "openai/outputTemplate":csvUri,"openai/widgetAccessible":status};
++}
++
++// Self-contained MCP Apps view. No storage, fetches or embedded third parties.
++// The only follow-up tool is a read of the job supplied by the host.
++export const csvWidget=`<!doctype html>
++<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
++<style>
++*{box-sizing:border-box}body{margin:0;color:var(--color-text-primary,#25241e);background:transparent;font:14px/1.48 system-ui,sans-serif;overflow-wrap:anywhere;--ink:#1d6a53;--line:#deded8;--sub:#656760;--warn:#985018}
++@media(prefers-color-scheme:dark){body{color:var(--color-text-primary,#f0efe8);--ink:#87d4b8;--line:#494d49;--sub:#bfc1ba;--warn:#ffc788}}
++main{padding:16px 18px;max-width:100%}header,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
++header{justify-content:space-between;font-size:12px;color:var(--sub)}
++header b{letter-spacing:.08em;font-size:11px;color:var(--ink)}h1{font-size:20px;line-height:1.28;margin:10px 0 3px;letter-spacing:-.02em}
++p{margin:6px 0}#note,#clock,#hint{color:var(--sub);font-size:13px}#warning{color:var(--warn)}
++button,a{font:inherit;font-weight:600;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 15px;border:1px solid var(--line);border-radius:11px;background:transparent;color:inherit;cursor:pointer}
++a{background:#17604b;color:#fff;text-decoration:none;border-color:#17604b}a:hover{background:#124a3b}button:hover{border-color:var(--ink)}
++:focus-visible{outline:2px solid var(--ink);outline-offset:3px}progress{width:100%;margin-top:12px;height:7px;accent-color:var(--ink)}
++[hidden],p:empty,footer:empty{display:none!important}details{margin-top:13px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0}
++summary{cursor:pointer;font-weight:550}article{padding:10px 0}article+article{border-top:1px solid var(--line)}small{font-size:12px;display:block;color:var(--sub)}
++#items{max-height:300px;overflow:auto}footer{margin-top:14px}#clock{margin-top:11px}
++</style></head>
++<body><main id="box"><header><b>RNC PUBLIC · CSV</b><span id="corpus"></span></header>
++<section aria-live="polite"><h1 id="title">CSV</h1><p id="note"></p><progress id="progress" hidden></progress><p id="warning"></p></section>
++<details id="details" hidden><summary id="sample"></summary><div id="items"></div></details>
++<footer><a id="download" href="#" target="_blank" rel="noopener noreferrer" hidden></a><button type="button" id="check" hidden></button></footer>
++<p id="clock"></p><p id="hint"></p></main>
++<script>
++"use strict";
++const $=id=>document.getElementById(id);
++const base="${EXPORT_ORIGIN}/csv/";
++const valid=/^[0-9a-f]{48}$/;
++let current,refresh,expires,timeout,pending=0,seq=1,init=false,checks=0;
++let ru=!navigator.language.toLowerCase().startsWith("en");
++const t=(a,b)=>ru?a:b;
++function put(id,v){$(id).textContent=v||""}
++function send(method,params,id){window.parent.postMessage({jsonrpc:"2.0",method,params,...(id?{id}:{})},"*")}
++function height(){if(init)send("ui/notifications/size-changed",{width:document.documentElement.clientWidth,height:Math.ceil($("box").getBoundingClientRect().height)})}
++function hideLink(){
++  $("download").hidden=true;$("download").removeAttribute("href");clearTimeout(expires)
++}
++function closed(){
++  hideLink();clearTimeout(refresh);$("check").hidden=$("progress").hidden=$("details").hidden=true;
++  put("title",t("Срок ссылки истёк","Link expired"));put("clock",t("Попросите новую выгрузку в чате.","Request a new export in the chat."));put("hint","");put("warning","")
++}
++function showPreview(data) {
++  const box=$("items");box.replaceChildren();
++  const rows=(Array.isArray(data.preview)?data.preview:[]).slice(0,5);
++  $("details").hidden=!rows.length;
++  put("sample",t("Первые строки","Preview")+" · "+rows.length);
++  for(const row of rows) {
++    const item=document.createElement("article");
++    const add=(name,s)=>{if(!s)return;const el=document.createElement(name);el.textContent=s;item.append(el)};
++    if(data.kind==="contexts"){
++      add("p",row.number+". "+row.text);add("p",row.foreign);
++      add("small",[row.author,row.title,row.year,row.translator,row.translationYear].filter(Boolean).join(" · ")||row.citation)
++    }else{
++      add("p",Object.entries(row).map(([k,v])=>k+" = "+(v??"—")).join(" · "))
++    }
++    box.append(item)
++  }
++}
++function retry(){
++  clearTimeout(timeout);pending=0;
++  if(current?.status==="preparing"){$("check").disabled=false;put("hint",t("Обновите статус здесь или спросите в чате.","Refresh here or ask for status in chat."))}
++}
++function reason(code){
++  const messages={
++    DAILY_LIMIT_REACHED:["Общая суточная квота исчерпана.","The daily quota has been used."],
++    CSV_STORAGE_LIMIT:["Недостаточно места для следующих строк.","Storage limit reached."],
++    CSV_TIME_LIMIT:["Время подготовки истекло.","Preparation timed out."],
++    CSV_INTERRUPTED:["Сбор файла прервался.","File preparation was interrupted."],
++    CSV_BUSY:["Все места заняты. Повторите позже.","The export service is busy. Try again later."],
++    CSV_SOURCE_CHANGED:["Состав выдачи изменился.","The results changed during export."],
++    CSV_DUPLICATE_DOCUMENT:["НКРЯ вернул документ повторно.","A document was repeated."],
++    UPSTREAM_TIMEOUT:["НКРЯ не ответил вовремя.","The RNC request timed out."],
++    SOURCE_HTTP_ERROR:["НКРЯ вернул ошибку.","The RNC returned an error."],
++    SOURCE_RESPONSE_TOO_LARGE:["Страница НКРЯ слишком велика.","The RNC page was too large."],
++    MISSING_YEARS:["За часть лет нет данных.","Some years have no reported data."],
++    LOWER_BOUNDS_IN_TABLE:["В таблице есть нижние границы.","Some values are lower bounds."],
++    OMITTED_GROUPS:["Часть групп пропущена.","Some groups have been omitted."],
++  };
++  return Object.hasOwn(messages,code)?t(...messages[code]):code
++}
++function render(data) {
++  if(!data)return;
++  if(data.code==="CSV_EXPIRED_OR_UNKNOWN"){closed();return}
++  if(!valid.test(data.jobId)||!["preparing","partial","ready","failed"].includes(data.status)){
++    if(current){retry();return}put("title",t("Не удалось получить CSV","CSV unavailable"));put("warning",reason(data.code));return
++  }
++  if(current&&(current.jobId!==data.jobId||(current.status!=="preparing"&&data.status==="preparing")))return;
++  clearTimeout(timeout);pending=0;current=data;clearTimeout(refresh);hideLink();
++  document.documentElement.lang=ru?"ru":"en";
++  const waiting=data.status==="preparing",failed=data.status==="failed",part=data.status==="partial";
++  put("corpus",data.corpus);put("title",waiting?t("Собираю CSV","Preparing CSV"):failed?t("Файл не создан","No file created"):
++    part?t("Неполный CSV","Partial CSV"):data.limitedToRequest?t("Выборка готова","Sample ready"):t("CSV готов","CSV ready"));
++  const summary=[t("Строк","Rows")+" · "+data.rows];
++  if(data.kind==="contexts"){
++    if(data.totalHits!=null)summary.push(t("Совпадений в НКРЯ","RNC hits")+" · "+data.totalHits);
++    if(waiting)summary.push(t("Страниц","Pages")+" · "+data.pages+(data.totalPages?"/"+data.totalPages:""));
++  }
++  put("note",failed?"":summary.map(s=>s.replaceAll(" ","\u00a0")).join("   /   "));
++  put("warning",[...(part?[t("Часть результатов отсутствует.","Some results are missing.")]:[]),...(data.warnings||[]).map(reason),data.resetAt].filter(Boolean).join(" "));
++  $("progress").hidden=!waiting;
++  if(data.totalPages>0){$("progress").max=data.totalPages;$("progress").value=data.pages}else $("progress").removeAttribute("value");
++  showPreview(data);put("hint","");put("clock","");
++  $("check").hidden=!waiting;$("check").disabled=false;put("check",t("Обновить статус","Refresh status"));
++  if(waiting){
++    put("clock",t("Ссылка будет действовать 24 часа с готовности файла.","The link will last 24 hours from readiness."));
++    if(checks<30)refresh=setTimeout(poll,Math.max(15,Math.min(60,Number(data.nextCheckAfterSeconds)||15))*1000)
++  }else if(!failed){
++    const end=Date.parse(data.expiresAt);
++    if(data.downloadUrl!==base+data.jobId+".csv"||!Number.isFinite(end)||end-Date.parse(data.readyAt)!==86400000){
++      put("warning",t("Проверьте ссылку в чате.","Check the link in chat."));return
++    }
++    if(end<=Date.now()){closed();return}
++    const link=$("download");link.href=data.downloadUrl;link.hidden=false;
++    put("download",part?t("Скачать часть CSV","Download partial CSV"):t("Скачать CSV","Download CSV"));
++    put("clock",t("Доступ до ","Available until ")+new Date(end).toISOString().slice(0,19).replace("T"," ")+" UTC");
++    put("hint",t("Скачать может любой, у кого есть ссылка. Срок — 24 часа с готовности файла.","Anyone with the link can download for 24 hours from readiness."));
++    expires=setTimeout(closed,end-Date.now())
++  }
++  height()
++}
++function result(r){const data=r?.structuredContent||r;if(!data)retry();else render(data)}
++async function poll(){
++  if(!current||pending||current.status!=="preparing"||document.hidden)return;
++  clearTimeout(refresh);pending=++seq;checks++;$("check").disabled=true;
++  timeout=setTimeout(retry,12000);
++  const args={jobId:current.jobId};
++  try{
++    if(init)send("tools/call",{name:"getCsvExport",arguments:args},pending);
++    else if(window.openai?.callTool)result(await window.openai.callTool("getCsvExport",args));
++    else retry()
++  }catch{retry()}
++}
++$("check").onclick=poll;
++$("download").onclick=e=>{
++  if(!current||Date.parse(current.expiresAt)<=Date.now()){e.preventDefault();closed();return}
++  if(window.openai?.openExternal){e.preventDefault();window.openai.openExternal({href:current.downloadUrl})}
++  else if(init){e.preventDefault();send("ui/open-link",{url:current.downloadUrl},++seq)}
++};
++window.addEventListener("message",e=>{
++  if(e.source!==window.parent||e.data?.jsonrpc!=="2.0")return;
++  const m=e.data;
++  if(m.id===1&&m.result&&!init){
++    init=true;const locale=m.result.hostContext?.locale;if(locale)ru=!locale.toLowerCase().startsWith("en");
++    send("ui/notifications/initialized",{});if(current)render(current);height()
++  }else if(m.method==="ui/notifications/tool-result")result(m.params);
++  else if(pending&&m.id===pending){if(m.error)retry();else result(m.result)}
++});
++window.addEventListener("openai:set_globals",e=>{if(e.detail?.globals?.toolOutput)result(e.detail.globals.toolOutput)});
++document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(current?.expiresAt&&Date.parse(current.expiresAt)<=Date.now())closed();else if(checks<30)poll()}});
++new ResizeObserver(height).observe($("box"));
++if(window.openai?.toolOutput)result(window.openai.toolOutput);
++if(window.parent!==window)send("ui/initialize",{protocolVersion:"2026-01-26",appInfo:{name:"RNC Public CSV",version:"1.0.0"},appCapabilities:{}},1);
++</script></body></html>`;
+diff --git a/src/index.js b/src/index.js
+--- a/src/index.js
++++ b/src/index.js
+@@ -1,7 +1,8 @@
+ import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
+ import {WebStandardStreamableHTTPServerTransport} from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+ import {schemas,CORPORA,exportPageSchema} from "./schema.js";
+-import {exportLink} from "./context-query.js";
++import {csvActions,csvTools,csvResult} from "./csv-contract.js";
++import {csvUri,csvMime,csvResourceMeta,csvWidget,csvMeta} from "./csv-widget.js";
+ import {DAILY_ATTEMPTS,BUDGET_OBJECT_NAME, getNativeTools, parsePublicOperation, requestBodyLimit} from "./budget.js";
+ import {readBoundedJson, PublicError} from "./upstream.js";
+ export {PublicBudget} from "./budget.js";
+@@ -17,7 +18,7 @@
+ const publicCodes = new Set(["DAILY_LIMIT_REACHED", "SERVICE_UNAVAILABLE", "INVALID_ARGUMENTS", "AGGREGATES_UNAVAILABLE",
+   "SOURCE_HTTP_ERROR", "SOURCE_UNAVAILABLE", "INVALID_SOURCE_RESPONSE", "UPSTREAM_TIMEOUT",
+   "SOURCE_RESPONSE_TOO_LARGE", "SOURCE_CREDENTIAL_REFLECTION", "UPSTREAM_URL_TOO_LONG",
+-  "CONTEXTS_UNAVAILABLE","CONTEXTS_CHANGED"]);
++  "CONTEXTS_UNAVAILABLE","CONTEXTS_CHANGED","CSV_BUSY","CSV_EXPIRED_OR_UNKNOWN"]);
+ function toolResult(value, isError = false) {
+   return {isError, structuredContent: value, content: [{type: "text", text: JSON.stringify(value)}]};
+ }
+@@ -62,6 +63,13 @@
+       return Response.json({service: "rnc-public-api-free", version: "0.1.0"}, {headers: {"Cache-Control": "no-store"}});
+     }
+     if (url.pathname==="/export/page") return exportPage(request,env,url);
++    if (/^\/csv\/[0-9a-f]{48}\.csv$/.test(url.pathname) && !url.search &&
++        env.PUBLIC_ENABLED==="true" && env.PUBLIC_NATIVE_API===undefined && ["GET","HEAD"].includes(request.method)) {
++      try {
++        const stub=env.PUBLIC_BUDGET.get(env.PUBLIC_BUDGET.idFromName(BUDGET_OBJECT_NAME));
++        return await stub.fetch("https://budget.internal"+url.pathname,{method:request.method});
++      } catch {return new Response(null,{status:503,headers:{"Cache-Control":"no-store"}});}
++    }
+     if (url.pathname !== "/mcp" || url.search) return new Response(null, {status: 404});
+     // Streamable HTTP permits 405 when no standalone SSE stream is offered.
+     // MCP initialize/tools/list are POST JSON-RPC, not a browser GET endpoint.
+@@ -79,20 +87,30 @@
+         (!validId(body.id) || !parsePublicOperation({name: body.params?.name, arguments: body.params?.arguments}, env))) {
+       return rpcError(400, -32602, "Invalid tool or arguments", validId(body.id) ? body.id : null);
+     }
+-    const server = new McpServer({name: "rnc-public-api-free", version: "0.1.0"});
++    const server = new McpServer({name: "rnc-public-api-free", version: "0.1.0"},env.PUBLIC_NATIVE_API===undefined?{
++      instructions:"RNC lookups share 1,000 API requests per UTC day. Counts alone require no export. For up to 20 requested examples, getContexts or getParallelContexts returns up to 5, then up to 15 via next. For more than 20 requested rows, all rows or a file of any size, exportContexts or exportStatistics creates a CSV. getCsvExport checks pending jobs without a new lookup. Results include coverage, a preview and a link usable by anyone until expiresAt (24 hours from readiness).",
++    }:undefined);
++    if (env.PUBLIC_NATIVE_API===undefined) {
++      server.registerResource("rnc-public-csv",csvUri,{mimeType:csvMime,description:"Inline CSV status, previews and download"},
++        async uri=>({contents:[{uri:uri.href,mimeType:csvMime,text:csvWidget,_meta:csvResourceMeta}]}));
++    }
+     let sourceStatus = 200;
+     let resetAt;
+     for (const [name, descriptor] of [...aggregateTools, ...getNativeTools(env)]) {
+-      server.registerTool(name, {...descriptor, annotations,
+-        _meta: {securitySchemes: [{type: "noauth"}]}}, async args => {
++      const csv=csvTools.has(name),createsFile=csvActions.has(name);
++      server.registerTool(name, {...descriptor,
++        annotations:createsFile?{...annotations,readOnlyHint:false,idempotentHint:false}:annotations,
++        ...(csv?{outputSchema:csvResult}:{}),
++        _meta: {securitySchemes: [{type: "noauth"}],...(csv?csvMeta(!createsFile):{})}}, async args => {
+         if (env.PUBLIC_ENABLED !== "true") { sourceStatus = 503; return toolResult({code: "SERVICE_UNAVAILABLE"}, true); }
+-        if (name==="exportContexts") return toolResult(exportLink(args));
++
+         if (name==="getHealth") {
+           return toolResult({available:1,declaredCorpora:CORPORA.length,sharedDailyAttempts:DAILY_ATTEMPTS});
+         }
+         try {
+           const stub = env.PUBLIC_BUDGET.get(env.PUBLIC_BUDGET.idFromName(BUDGET_OBJECT_NAME));
+-          const response = await stub.fetch("https://budget.internal/attempt", {
++          const route=createsFile?"csv-start":csv?"csv-status":"attempt";
++          const response = await stub.fetch("https://budget.internal/"+route, {
+             method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name, arguments: args}),
+           });
+           const data = await response.json();
+@@ -117,6 +135,11 @@
+             }
+             return toolResult(error, true);
+           }
++          if (csv && data.downloadUrl) {
++            return {isError:false,structuredContent:data,content:[{type:"text",text:data.summary+"\n["+
++              (data.status==="partial"?"Скачать неполный CSV":"Скачать CSV")+"]("+data.downloadUrl+")"+
++              (data.warnings.length?"\n"+data.warnings.join(" "):"")}]};
++          }
+           return toolResult(data);
+         } catch { sourceStatus = 503; return toolResult({code: "SERVICE_UNAVAILABLE"}, true); }
+       });
+diff --git a/src/schema.js b/src/schema.js
+--- a/src/schema.js
++++ b/src/schema.js
+@@ -1,5 +1,6 @@
+ import { z } from "zod";
+ import {researchTools} from "./research.js";
++import {csvContracts} from "./csv-contract.js";
+ import {contextContracts} from "./context-query.js";
+ import isoCodes from "./iso-639-3.json" with { type: "json" };
+ 
+@@ -40,7 +41,7 @@
+ const year = z.number().int().min(1).max(9999);
+ const contexts=contextContracts({lexicalItem,corpusSchema,year,isoCodes});
+ export const exportPageSchema=contexts.exportPage;
+-export const statisticsTools = Object.freeze([
++const standard = [
+   ["getCorpusStatsDetails", {
+     description: "Get numeric corpus totals and available counts by disambiguation type. Use this instead of getCorpusStats when a breakdown is needed. A group can combine labels. Groups may overlap, so do not sum them. Missing groups are unavailable.",
+     inputSchema: schemas.getCorpusStats,
+@@ -57,7 +58,10 @@
+   }],
+   ...researchTools({lexicalItem,corpusSchema,main,partOfSpeech,year,isoCodes}),
+   ...contexts.tools,
+-]);
++];
++export const statisticsTools = Object.freeze([...standard,...csvContracts([
++  ...Object.entries(schemas).map(([name,inputSchema])=>[name,{inputSchema}]), ...standard,
++])]);
+ 
+ export function parseOperation(value) {
+   if (!value || typeof value !== "object" || Array.isArray(value) ||
+diff --git a/test/contexts.test.js b/test/contexts.test.js
+--- a/test/contexts.test.js
++++ b/test/contexts.test.js
+@@ -276,6 +276,7 @@
+       calls.push(r);
+       const q=await r.json();
+       const p=q.params.pageParams;
++      if(calls.length===10)await new Promise(resolve=>setTimeout(resolve,5600));
+       return Response.json(fixture(p.page*p.docsPerPage,p.docsPerPage,!!q.paraLexGramm));
+     }});
+   t.after(()=>mf.dispose());
+@@ -283,8 +284,15 @@
+   const rpc=async op=>(await (await mf.dispatchFetch(origin+"/mcp",{method:"POST",
+     headers:{"Content-Type":"application/json",Accept:"application/json, text/event-stream"},
+     body:JSON.stringify({jsonrpc:"2.0",method:"tools/call",id:12,params:op})})).json()).result;
+-  const link=await rpc(tool(args,"exportContexts"));
+-  assert.equal(link.isError,false);
++  const resource=await (await mf.dispatchFetch(origin+"/mcp",{method:"POST",
++    headers:{"Content-Type":"application/json",Accept:"application/json, text/event-stream"},
++    body:JSON.stringify({jsonrpc:"2.0",method:"resources/read",id:9,params:{uri:"ui://rnc-public/csv/v1.html"}})})).json();
++  const view=resource.result.contents[0];
++  assert.equal(view.mimeType,"text/html;profile=mcp-app");
++  assert.match(view.text,/ui\/initialize/);
++  assert.match(view.text,/getCsvExport/);
++  assert.doesNotMatch(view.text,/\.innerHTML|fetch\(|localStorage|fixture-token/);
++  assert.deepEqual(view._meta.ui.csp,{connectDomains:[],resourceDomains:[]});
+   assert.equal(calls.length,0);
+   const a=await rpc(tool());
+   assert.equal(a.structuredContent.returned,5);
+@@ -305,4 +313,67 @@
+   assert.equal(first.headers.get("cache-control"),"no-store");
+   assert.equal((await first.json()).rows.length,10);
+   assert.equal(calls.length,5);
+-});
++  for(const a of [args,para]){
++    const response=await rpc(tool({...a,maxRows:5},"exportContexts"));
++    assert.equal(response.isError,false,JSON.stringify(response));
++    const {downloadUrl,preview,status,rows,readyAt,expiresAt,jobId}=response.structuredContent;
++    assert.equal(status,"ready");
++    assert.equal(preview.length,5);
++    assert.equal(rows,5);
++    assert.equal(Date.parse(expiresAt)-Date.parse(readyAt),86400000);
++    assert.equal(downloadUrl,EXPORT_ORIGIN+"/csv/"+jobId+".csv");
++    assert.ok(response.content[0].text.includes(downloadUrl));
++    assert.match(response.content[0].text,/24.*UTC/);
++    const poll=await rpc(tool({jobId},"getCsvExport"));
++    assert.deepEqual(poll.structuredContent,response.structuredContent);
++    const res=await mf.dispatchFetch(downloadUrl);
++    assert.ok(res.ok);
++    assert.match(res.headers.get("content-disposition"),/attachment; filename="rnc-.*\.csv"/);
++    assert.equal(res.headers.get("content-type"),"text/csv; charset=utf-8");
++    assert.match(res.headers.get("cache-control"),/private, no-store/);
++    const bytes=await res.arrayBuffer();
++    assert.equal(bytes.byteLength,response.structuredContent.bytes);
++    const csv=new TextDecoder().decode(bytes);
++    assert.equal(csv.trimEnd().split("\r\n").length,6);
++    assert.match(csv,/Иван Иванов.*След.*2003–2004.*Пример 0/);
++    if(a.foreignWords)assert.match(csv,/Example 0 — cat.*The Trail.*Pat/);
++    assert.doesNotMatch(csv,/PRIVATE|fixture-token/);
++    assert.equal((await mf.dispatchFetch(downloadUrl,{method:"HEAD"})).status,200);
++    assert.equal((await mf.dispatchFetch(downloadUrl+"?extra=1")).status,404);
++    assert.equal((await mf.dispatchFetch(downloadUrl,{method:"POST"})).status,404);
++  }
++  const health=await rpc(tool({sourceTool:"getHealth",parameters:{}},"exportStatistics"));
++  assert.equal(health.structuredContent.status,"ready");
++  assert.equal(health.structuredContent.rows,1);
++  assert.match(await (await mf.dispatchFetch(health.structuredContent.downloadUrl)).text(),/"getHealth".*"1000"/);
++  const old=await rpc(tool({jobId:"3".repeat(48)},"getCsvExport"));
++  assert.equal(old.isError,true);
++  assert.equal(old.structuredContent.code,"CSV_EXPIRED_OR_UNKNOWN");
++  assert.equal(calls.length,7);
++  const started=await rpc(tool({...args,maxRows:11},"exportContexts"));
++  const start=started.structuredContent;
++  assert.equal(start.status,"preparing");
++  assert.equal(start.rows,10);
++  assert.equal(start.downloadUrl,undefined);
++  assert.equal(calls.length,8);
++  let progress=start;
++  for(let i=0;i<26 && progress.status==="preparing";i++) {
++    await new Promise(resolve=>setTimeout(resolve,1000));
++    progress=(await rpc(tool({jobId:start.jobId},"getCsvExport"))).structuredContent;
++  }
++  assert.equal(progress.status,"ready");
++  assert.equal(progress.rows,11);
++  assert.equal(progress.limitedToRequest,true);
++  assert.equal(calls.length,9);
++  assert.equal((await (await mf.dispatchFetch(progress.downloadUrl)).text()).trimEnd().split("\r\n").length,12);
++  const cold=(await rpc(tool({...args,maxRows:1},"exportContexts"))).structuredContent;
++  assert.equal(cold.status,"preparing");
++  assert.equal(cold.rows,0);
++  assert.equal(cold.nextCheckAfterSeconds,15);
++  assert.equal(cold.downloadUrl,undefined);
++  await new Promise(resolve=>setTimeout(resolve,1600));
++  const finished=(await rpc(tool({jobId:cold.jobId},"getCsvExport"))).structuredContent;
++  assert.equal(finished.status,"ready");
++  assert.equal(finished.rows,1);
++  assert.equal(calls.length,10);
++});
+diff --git a/test/csv.test.js b/test/csv.test.js
+new file mode 100644
+--- /dev/null
++++ b/test/csv.test.js
+@@ -0,0 +1,294 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import {DatabaseSync} from "node:sqlite";
++import {PublicBudget,parsePublicOperation} from "../src/budget.js";
++import {CsvStore} from "../src/csv-store.js";
++import {DAY,beginJob,addStatistics,describe} from "../src/csv-results.js";
++import {csvResult} from "../src/csv-contract.js";
++import {EXPORT_ORIGIN} from "../src/context-query.js";
++
++const args={corpus:{type:"MAIN"},words:[{lemma:"кот"}]};
++const job=(maxRows)=>({name:"exportContexts",arguments:{...args,...(maxRows?{maxRows}:{})}});
++const numbers=(sourceTool,parameters)=>({name:"exportStatistics",arguments:{sourceTool,parameters}});
++const check=jobId=>({name:"getCsvExport",arguments:{jobId}});
++const field=(name,v)=>({name,value:[{valString:{v}}]});
++function raw(page=0,total=25,prefix="строка ",offset=0) {
++  const size=10;
++  return {queryStats:{textCount:total,wordUsageCount:total},corpusStats:{wordUsageCount:5000},
++    sorting:{currentSorting:"grstd"},pagination:{totalPageCount:Math.ceil(total/size),maxAvailablePage:Math.ceil(total/size)},
++    groups:Array.from({length:Math.min(size,total-page*size)},(_,i)=>{
++      const k=page*size+i+offset;
++      return {docs:[{info:{source:{docId:"secret-path-"+k},allExamplesNum:1,docExplainInfo:{items:[{parsingFields:[
++        field("author","=danger"),field("header",'Книга "A", том 1'),field("created","2020"),field("birthday","secret-meta")]}]}},
++        snippetGroups:[{snippets:[{source:{start:10,end:15},sequences:[{words:[
++          {text:prefix+k+" "},{text:"кот",displayParams:{hit:true}}]}]}]}]}]};
++    })};
++}
++function env(t,respond=page=>Response.json(raw(page))) {
++  const db=new DatabaseSync(":memory:");
++  t.after(()=>db.close());
++  let now=Date.parse("2026-01-03T22:15:05.151Z"),next;
++  t.mock.method(Date,"now",()=>now);
++  const sent=[],background=[];
++  t.mock.method(globalThis,"fetch",async r=>{
++    assert.equal(r.headers.get("x-rnc-client"),"rnc-proxy-chatgpt-public");
++    assert.equal(r.headers.get("user-agent"),"rnc-proxy-chatgpt-public/0.1.0");
++    assert.equal(new URL(r.url).origin,"https://ruscorpora.ru");
++    assert.equal(r.redirect,"manual");
++    const q=r.method==="POST"?await r.json():{};
++    const p=q.params?.pageParams?.page??0;
++    sent.push(p);
++    return respond(p,sent.length);
++  });
++  const sql={exec(q,...args) {
++    const rows=db.prepare(q).all(...args.map(x=>x instanceof ArrayBuffer?new Uint8Array(x):x));
++    return {toArray:()=>rows};
++  }};
++  const state={storage:{sql,async setAlarm(n){next=n;},transactionSync(fn){
++    db.exec("BEGIN");try{fn();db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}
++  }},waitUntil(p){background.push(p);}};
++  const settings={PUBLIC_ENABLED:"true",RUSCORPORA_TOKEN:"fixture-secret-key"};
++  let budget=new PublicBudget(state,settings);
++  const request=(path,body,method=body?"POST":"GET")=>budget.fetch(new Request("https://budget.internal/"+path,
++    {method,body:body?JSON.stringify(body):undefined}));
++  const read=async r=>{
++    const v=await (await r).json();
++    if(v.jobId)csvResult.parse(v);
++    return v;
++  };
++  return {db,state,settings,sent,background,request,reset(){budget=new PublicBudget(state,settings);},
++    used:()=>db.prepare("SELECT n FROM usage").get()?.n??0,
++    space:()=>({...budget.csv().capacity()}),
++    setUsed:n=>db.prepare("INSERT OR REPLACE INTO usage(id,day,n) VALUES (1,?,?)").run(Math.floor(now/DAY),n),
++    start:op=>read(request("csv-start",op)),status:id=>read(request("csv-status",check(id))),
++    get:(id,method="GET")=>request("csv/"+id+".csv",null,method),
++    alarm:async(ms=next)=>{now=ms;await budget.alarm();},time:ms=>{now=ms;},next:()=>next};
++}
++
++test("requested 21 stops inside the last page, all keeps 25, polls and repeated downloads spend nothing",async t=>{
++  const e=env(t);
++  for (const n of [21,undefined]) {
++    const first=await e.start(job(n)),id=first.jobId;
++    assert.equal(first.status,"preparing");
++    assert.equal(first.rows,10);
++    assert.equal(first.downloadUrl,undefined);
++    assert.equal(first.preview.length,5);
++    assert.equal(first.totalHits,25);
++    assert.equal((await e.get(id)).status,404);
++    e.reset();
++    const before=e.used();
++    for(let i=0;i<5;i++)assert.deepEqual(await e.status(id),first);
++    await e.alarm(e.next()-1);
++    assert.equal(e.used(),before);
++    await e.alarm();
++    assert.equal((await e.status(id)).rows,20);
++    const due=e.next();
++    await Promise.all([e.alarm(due),e.alarm(due)]);
++    const done=await e.status(id);
++    assert.equal(done.rows,n??25);
++    assert.equal(done.status,"ready");
++    assert.equal(done.requestSatisfied,true);
++    assert.equal(done.limitedToRequest,!!n);
++    assert.equal(done.complete,!n);
++    assert.equal(done.pages,3);
++    assert.equal(done.downloadUrl,EXPORT_ORIGIN+"/csv/"+id+".csv");
++    assert.equal(Date.parse(done.expiresAt),Date.parse(done.readyAt)+DAY);
++    assert.ok(Date.parse(done.readyAt)-Date.parse(first.createdAt)>=26000);
++    assert.equal(e.used(),before+2);
++    const csv=await (await e.get(id)).text();
++    assert.equal(csv.trimEnd().split("\r\n").length,done.rows+1);
++    assert.match(csv,/"'=danger"/);
++    assert.match(csv,/Книга ""A"", том 1/);
++    assert.doesNotMatch(csv,/secret-path|secret-meta|fixture-secret/);
++    if(n)assert.doesNotMatch(csv,/строка 21 /);
++    assert.equal(await (await e.get(id)).text(),csv);
++    assert.equal(e.used(),before+2);
++    assert.doesNotMatch(e.db.prepare("SELECT info FROM csv_jobs WHERE id=?").get(id).info,/fixture-secret|secret-path|"op"|"words"/);
++    assert.equal(e.db.prepare("SELECT COUNT(*) AS n FROM csv_docs WHERE owner=?").get(id).n,0);
++    assert.equal(e.space().running,0);
++  }
++  assert.deepEqual(e.sent,[0,1,2,0,1,2]);
++});
++test("24h from readiness, including after restart and delayed cleanup, UTC counter survives deletion",async t=>{
++  const e=env(t);
++  const {jobId:id}=await e.start(job());
++  await e.alarm();await e.alarm();
++  const ready=await e.status(id);
++  const expiry=Date.parse(ready.expiresAt);
++  assert.equal(e.next(),expiry);
++  e.reset();e.time(expiry-1);
++  assert.equal((await e.get(id)).status,200);
++  assert.equal((await e.get(id,"HEAD")).status,200);
++  e.time(expiry);
++  for(const verb of ["GET","HEAD","POST"])assert.equal((await e.get(id,verb)).status,404);
++  assert.deepEqual(await e.status(id),{code:"CSV_EXPIRED_OR_UNKNOWN"});
++  assert.deepEqual(await e.status("0".repeat(48)),{code:"CSV_EXPIRED_OR_UNKNOWN"});
++  const count=table=>e.db.prepare("SELECT COUNT(*) n FROM "+table).get().n;
++  assert.equal(count("csv_jobs"),1);
++  await e.alarm(expiry+5000);
++  for(const table of ["csv_jobs","csv_parts","csv_docs"])assert.equal(count(table),0);
++  assert.deepEqual(e.space(),{n:0,bytes:0,running:0});
++  assert.equal(e.used(),3);
++  assert.equal(e.sent.length,3);
++});
++test("five available rows satisfy a five-row sample despite document caps, full retrieval retains a partial status",async t=>{
++  const e=env(t,()=>{
++    const a=raw(0,8);
++    a.groups[0].docs[0].info.allExamplesNum=7;
++    a.queryStats.wordUsageCount=14;
++    return Response.json(a);
++  });
++  const a=await e.start(job(5)),b=await e.start(job());
++  assert.equal(a.rows,5);
++  assert.equal(a.requestSatisfied,true);
++  assert.equal(a.limitedToRequest,true);
++  assert.equal(a.complete,false);
++  assert.equal(a.status,"ready");
++  assert.match(a.summary,/Полнота всей выдачи НКРЯ не подтверждена/);
++  assert.ok(a.warnings.some(w=>w.includes("меньше совпадений")));
++  assert.equal(b.rows,8);
++  assert.equal(b.status,"partial");
++  assert.equal(b.requestSatisfied,false);
++  assert.equal(b.complete,false);
++  assert.ok(b.warnings.some(w=>w.includes("меньше совпадений")));
++  assert.equal(e.used(),2);
++});
++test("quota stop preserves a clearly partial file, retries blocked and no overspend",async t=>{
++  const e=env(t);
++  e.setUsed(999);
++  const {jobId:id}=await e.start(job());
++  await e.alarm();
++  const p=await e.status(id);
++  assert.equal(p.status,"partial");
++  assert.equal(p.code,"DAILY_LIMIT_REACHED");
++  assert.equal(p.resetAt,"2026-01-04T00:00:00.000Z");
++  assert.equal(p.rows,10);assert.ok(!p.requestSatisfied&&!p.complete);
++  assert.match(p.fileName,/-partial-/);assert.match(p.summary,/неполный/);
++  assert.equal((await e.get(id)).status,200);
++  assert.equal((await e.request("csv-start",job(2))).status,429);
++  assert.equal(e.space().n,1);
++  assert.equal(e.used(),1000);assert.equal(e.sent.length,1);
++});
++test("no partial link on initial outage, source Retry-After also pauses a new export",async t=>{
++  const e=env(t,()=>new Response(null,{status:429,headers:{"retry-after":"60"}}));
++  const failed=await e.start(job(5));
++  assert.equal(failed.status,"failed");assert.equal(failed.sourceStatus,429);
++  assert.equal(failed.downloadUrl,undefined);assert.equal(failed.readyAt,undefined);
++  assert.equal((await e.get(failed.jobId)).status,404);
++  assert.equal((await e.start(job())).status,"failed");
++  assert.equal(e.used(),1);assert.equal(e.sent.length,1);
++  await e.alarm();assert.equal(e.space().n,0);
++});
++test("drift and repeated documents roll back the added page without truncating earlier rows",async t=>{
++  let mode="repeat";
++  const e=env(t,p=>Response.json(p===0?raw():mode==="repeat"?raw(p,25,"строка ",-1):raw(p,26)));
++  for(mode of ["repeat","drift"]){
++    const j=await e.start(job());
++    await e.alarm();
++    const r=await e.status(j.jobId);
++    assert.equal(r.status,"partial");
++    assert.equal(r.code,mode==="repeat"?"CSV_DUPLICATE_DOCUMENT":"CSV_SOURCE_CHANGED");
++    assert.equal(r.rows,10);
++    assert.equal((await (await e.get(j.jobId)).text()).trimEnd().split("\r\n").length,11);
++    assert.equal(e.space().running,0);
++  }
++  assert.equal(e.used(),4);
++});
++test("crash during page reservation never reissues the claimed page or returns a premature link",async t=>{
++  const e=env(t);
++  const x=new CsvStore(e.state,()=>{throw Error("unexpected lookup");});
++  const j=beginJob(job());
++  x.claim(j);await x.schedule();e.reset();
++  assert.equal((await e.status(j.id)).status,"preparing");
++  await e.alarm();
++  const r=await e.status(j.id);
++  assert.equal(r.code,"CSV_INTERRUPTED");
++  assert.equal(r.status,"failed");
++  assert.equal(r.downloadUrl,undefined);
++  assert.equal(e.used(),0);
++});
++test("zero matches yield a header only, large UTF-8 data stream through multiple parts without corruption",async t=>{
++  const e=env(t,(_,i)=>Response.json(i===1?raw(0,0):raw(0,2,"Я".repeat(145000))));
++  const zero=await e.start(job());
++  assert.equal(zero.status,"ready");assert.equal(zero.rows,0);assert.equal(zero.complete,true);
++  assert.equal((await (await e.get(zero.jobId)).text()).trimEnd().split("\r\n").length,1);
++  const one=await e.start(job(1));
++  assert.equal(one.status,"ready");assert.equal(one.preview.length,1);
++  assert.ok(one.preview[0].text.length<365);
++  const buf=await (await e.get(one.jobId)).arrayBuffer();
++  assert.ok(buf.byteLength>256*1024);assert.equal(buf.byteLength,one.bytes);
++  const text=new TextDecoder("utf-8",{fatal:true}).decode(buf);
++  assert.ok(text.includes("Я".repeat(145000)+"0 кот"));
++  assert.equal(e.used(),2);
++});
++test("restricted CSV contracts reject arbitrary uploads, external URLs, nesting and private methods before storage",async t=>{
++  const e=env(t);
++  const basic={corpus:args.corpus,lemma:"кот"};
++  for(const [name,params] of [["countLemma",basic],["getHealth",{}],["countFiltered",args]]) {
++    assert.ok(parsePublicOperation(numbers(name,params),{}));
++  }
++  for(const op of [numbers("countLemma",{...basic,chat:"secret"}),numbers("getHealth",{url:"https://bad.invalid"}),
++      numbers("countLemma",{...basic,lemma:"*"}),numbers("getRncProfile",{}),numbers("exportContexts",args),
++      numbers("getContexts",args),numbers("getCsvExport",{jobId:"a".repeat(48)}),numbers("exportStatistics",{}),
++      job(-2),job(0.5),job("5"),{...job(),arguments:{...args,maxRows:0}},{...job(),arguments:{...args,after:"invalid"}},
++      check("../doc"),check("a".repeat(47)),check("a".repeat(49)),check("A".repeat(48))]) {
++    assert.equal(parsePublicOperation(op,{}),null);
++    assert.equal((await e.request("csv-start",op)).status,400);
++  }
++  assert.equal((await e.request("csv-status",job())).status,400);
++  assert.equal((await e.request("csv-start",check("f".repeat(48)))).status,400);
++  assert.equal((await e.request("attempt",job(2))).status,400);
++  assert.equal((await e.request("csv-start?leak",job())).status,404);
++  e.settings.PUBLIC_NATIVE_API="true";
++  assert.equal((await e.request("csv-start",job(2))).status,404);
++  delete e.settings.PUBLIC_NATIVE_API;
++  e.settings.PUBLIC_ENABLED="false";
++  assert.equal((await e.request("csv-start",job(2))).status,503);
++  e.settings.PUBLIC_ENABLED="true";delete e.settings.RUSCORPORA_TOKEN;
++  assert.equal((await e.request("csv-start",job(2))).status,503);
++  assert.equal(e.used(),0);assert.equal(e.space().n,0);
++});
++test("numeric requests use the same budget, preserve successful prefix of a batch and export local health without lookup",async t=>{
++  const e=env(t,()=>Response.json({queryStats:{textCount:2,wordUsageCount:7},corpusStats:{wordUsageCount:1000}}));
++  const a=await e.start(numbers("countLemma",{corpus:args.corpus,lemma:"кот"}));
++  assert.equal(a.status,"ready");assert.equal(a.result.hits,7);assert.equal(a.rows,1);
++  assert.match(await (await e.get(a.jobId)).text(),/"countLemma".*"7000"/);
++  e.setUsed(999);
++  const b=await e.start(numbers("batchCount",{corpus:args.corpus,queries:[{match:"lemma",term:"кот"},{match:"form",term:"кота"}]}));
++  assert.equal(b.status,"partial");assert.equal(b.code,"DAILY_LIMIT_REACHED");
++  assert.equal(b.rows,1);assert.equal(b.preview[0].term,"кот");
++  assert.equal((await e.start(numbers("getHealth",{}))).status,"ready");
++  assert.equal(e.used(),1000);assert.equal(e.sent.length,2);
++});
++test("storage and queue guards refuse new work before spending, preserve previous pages on overflow",async t=>{
++  const e=env(t);
++  const started=await e.start(job());
++  const space=e.space(),ceiling=384*1024*1024;
++  e.db.prepare("UPDATE csv_space SET running=8").run();
++  assert.equal((await e.start(job(2))).code,"CSV_BUSY");
++  e.db.prepare("UPDATE csv_space SET running=1,bytes=?").run(ceiling);
++  assert.equal((await e.start(job(5))).code,"CSV_BUSY");
++  assert.equal(e.used(),1);
++  e.db.prepare("UPDATE csv_space SET bytes=?").run(ceiling-1);
++  await e.alarm();
++  const stopped=await e.status(started.jobId);
++  assert.equal(stopped.status,"partial");
++  assert.equal(stopped.rows,10);
++  assert.equal(stopped.code,"CSV_STORAGE_LIMIT");
++  assert.equal(stopped.bytes,space.bytes);
++  assert.equal(e.used(),2);
++  assert.equal(e.space().running,0);
++});
++test("statistics export represents missing years, lower bounds and categories without inventing zeros",()=>{
++  const j=beginJob(numbers("getYearlyDistribution",{corpus:args.corpus,lemma:"дом",intervalPolicy:"exact",yearFrom:2000,yearTo:2020}));
++  const csv=addStatistics(j,{years:[{year:2001,minimumHits:5},{year:2002,hits:0}],missingYears:[2000,2003]});
++  assert.equal(j.rows,21);assert.equal(j.preview.length,5);
++  assert.deepEqual(j.warnings,["MISSING_YEARS","LOWER_BOUNDS_IN_TABLE"]);
++  assert.match(csv,/"2000","unavailable","",""/);
++  assert.match(csv,/"2001","lower_bound","5",""/);
++  assert.match(csv,/"2002","reported","","0"/);
++  const k=beginJob(numbers("getWordPortraitDetails",{corpus:args.corpus,lemma:"тигр",field:"pri_cat"}));
++  const groups=addStatistics(k,{groups:{first:{hits:9},second:{texts:1}},omittedGroups:1});
++  assert.equal(k.rows,2);assert.match(groups,/"second","","1","1"/);
++  assert.deepEqual(describe(k).warnings,["OMITTED_GROUPS"]);
++});
+diff --git a/test/native-gate.test.js b/test/native-gate.test.js
+--- a/test/native-gate.test.js
++++ b/test/native-gate.test.js
+@@ -77,7 +77,7 @@
+     "getHealth", "getCorpusConfig", "listCorpusAttributes", "getCorpusAttribute", "getLexGrammSearchForm",
+     "getParallelSearchForm", "searchLexGramm", "searchParallel", "getQueryStatistics", "getYearlyDistribution",
+     "getWordPortrait", "getWordPortraitDetails", "compareWordSketches", "batchCount",
+-    "countFiltered", "getContexts", "getParallelContexts", "exportContexts"];
++    "countFiltered", "getContexts", "getParallelContexts", "exportContexts", "exportStatistics", "getCsvExport"];
+   assert.deepEqual((await list()).map(tool => tool.name), expected);
+   for (const name of ["getRncProfile","checkRncAuthentication","getRncTokenStatus", ...researchNames.slice(1)]) {
+     assert.equal((await call(name, {})).status, 400);
+diff --git a/test/research.test.js b/test/research.test.js
+--- a/test/research.test.js
++++ b/test/research.test.js
+@@ -79,13 +79,22 @@
+   const rpc=(method,params={})=>mf.dispatchFetch("https://public.invalid/mcp",{
+     method:"POST",headers,body:JSON.stringify({jsonrpc:"2.0",method,id:9,params})});
+   const catalog=(await (await rpc("tools/list")).json()).result.tools;
+-  assert.equal(catalog.length,24);
++  assert.equal(catalog.length,26);
+   assert.deepEqual(catalog.slice(6,20).map(t=>t.name),Object.keys(inputs));
+-  assert.deepEqual(catalog.slice(20).map(t=>t.name),["countFiltered","getContexts","getParallelContexts","exportContexts"]);
++  assert.deepEqual(catalog.slice(20).map(t=>t.name),["countFiltered","getContexts","getParallelContexts","exportContexts", "exportStatistics", "getCsvExport"]);
+   if (process.env.RNC_CATALOG_14) {
+     assert.deepEqual(catalog.slice(0,20),JSON.parse(readFileSync(process.env.RNC_CATALOG_14,"utf8")));
+   }
+-  assert.ok(catalog.every(t=>t.annotations.readOnlyHint && !t.annotations.destructiveHint &&
++  if (process.env.RNC_CATALOG_16) {
++    assert.deepEqual(catalog.slice(0,23),JSON.parse(readFileSync(process.env.RNC_CATALOG_16,"utf8")).slice(0,23));
++  }
++  for(const tool of catalog.slice(23)) {
++    assert.equal(tool.annotations.readOnlyHint,tool.name==="getCsvExport");
++    assert.equal(tool.annotations.idempotentHint,tool.name==="getCsvExport");
++    assert.deepEqual(tool._meta.ui.visibility,tool.name==="getCsvExport"?["model","app"]:["model"]);
++    assert.ok(tool.outputSchema.properties.status);
++  }
++  assert.ok(catalog.every(t=>!t.annotations.destructiveHint &&
+     t._meta.securitySchemes[0].type==="noauth" && t.inputSchema.additionalProperties===false));
+   if (process.env.RNC_CATALOG_BASELINE) {
+     assert.deepEqual(catalog.slice(0,6),JSON.parse(readFileSync(process.env.RNC_CATALOG_BASELINE,"utf8")));
+@@ -110,6 +119,29 @@
+     if(name==="searchParallel") assert.deepEqual(result.structuredContent,{hits:7,texts:2,corpusWords:9999});
+   }
+   assert.equal(calls.length,14);
++  Object.assign(fixtures,{getCorpusStats:{vals:{wordUsageCount:9999}},getCorpusStatsDetails:{vals:{wordUsageCount:9999}},
++    countLemma:stats,countWordForm:stats,countByPartOfSpeech:stats,countFiltered:stats,getLemmaDateStats:rawDates});
++  const sources=[
++    ["getCorpusStats",{corpus}],["getCorpusStatsDetails",{corpus}],["countLemma",{corpus,lemma:"кот"}],
++    ["countWordForm",{corpus,word:"кота"}],["countByPartOfSpeech",{corpus,match:"lemma",term:"кот",partOfSpeech:"S"}],
++    ["getLemmaDateStats",{corpus,lemma:"кот",yearFrom:2000,yearTo:2002}],
++    ["countFiltered",{corpus,words:[{lemma:"кот"}]}],...examples,
++  ];
++  assert.deepEqual(new Set(catalog[24].inputSchema.properties.sourceTool.enum),new Set(sources.map(([k])=>k)));
++  for(const [sourceTool,parameters] of sources) {
++    current=sourceTool;
++    const before=calls.length;
++    const response=await rpc("tools/call",operation("exportStatistics",{sourceTool,parameters}));
++    const {result}=await response.json();
++    assert.equal(result?.structuredContent?.status,"ready",sourceTool+" "+JSON.stringify(result));
++    const {rows,downloadUrl}=result.structuredContent;
++    const data=await (await mf.dispatchFetch(downloadUrl)).text();
++    assert.equal(data.trimEnd().split("\r\n").length,rows+1);
++    assert.ok(data.includes(sourceTool));
++    assert.doesNotMatch(data,/PRIVATE|fixture-secret|queryFormValue|rawData/);
++    assert.equal(calls.length-before,sourceTool==="getHealth"?0:sourceTool==="batchCount"?2:1,sourceTool);
++  }
++  assert.equal(calls.length,35);
+ });
+ 
+ test("restricted inputs reject private metadata, redirects, raw result types, expressions and oversize batches before spending",()=>{
+diff --git a/test/worker.test.js b/test/worker.test.js
+--- a/test/worker.test.js
++++ b/test/worker.test.js
+@@ -45,8 +45,8 @@
+     "getHealth", "getCorpusConfig", "listCorpusAttributes", "getCorpusAttribute", "getLexGrammSearchForm",
+     "getParallelSearchForm", "searchLexGramm", "searchParallel", "getQueryStatistics", "getYearlyDistribution",
+     "getWordPortrait", "getWordPortraitDetails", "compareWordSketches", "batchCount",
+-    "countFiltered", "getContexts", "getParallelContexts", "exportContexts"]);
+-  assert.ok(listed.every(t => t.annotations.readOnlyHint && t._meta.securitySchemes[0].type === "noauth"));
++    "countFiltered", "getContexts", "getParallelContexts", "exportContexts", "exportStatistics", "getCsvExport"]);
++  assert.ok(listed.every(t => t.annotations.readOnlyHint===!["exportContexts","exportStatistics"].includes(t.name) && t._meta.securitySchemes[0].type === "noauth"));
+   assert.deepEqual(listed[1].inputSchema.properties.word, {type: "string", minLength: 1, maxLength: 100});
+   assert.deepEqual(listed[2].inputSchema.properties.lemma, {type: "string", minLength: 1, maxLength: 100});
+   assert.equal(calls.length, 0);

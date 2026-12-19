@@ -12,6 +12,9 @@ for (const path of ["/", "/support", "/terms", "/privacy"]) {
   const response = await call(path);
   assert.equal(response.status, 200, path);
   const html = await response.text();
+  assert.match(html,/24 hours/);
+  const bytes=Buffer.from(html);
+  assert.equal(createHash("sha256").update(bytes).digest("hex"),state.live.pages.find(a=>a.path===path).sha256,path);
   const amount = state.budget.dailyAttempts.toLocaleString("en-US");
   if (path === "/privacy") {
     assert.match(html,/batch sends each item separately/i);
@@ -75,13 +78,19 @@ const result = await metadata(2, "tools/list", {});
 assert.ok(!result.nextCursor);
 assert.deepEqual(result.tools.map(t => t.name).sort(), [...state.mcp.tools].sort());
 for (const tool of result.tools) {
-  assert.equal(tool.annotations.readOnlyHint, true);
+  const makesFile=["exportContexts","exportStatistics"].includes(tool.name);
+  assert.equal(tool.annotations.readOnlyHint, !makesFile);
   assert.equal(tool.inputSchema.additionalProperties, false);
   assert.equal(tool.annotations.openWorldHint, true);
-  assert.equal(tool.annotations.idempotentHint, true);
+  assert.equal(tool.annotations.idempotentHint, !makesFile);
   const props=tool.inputSchema.properties;
   if (tool.name==="getHealth") assert.deepEqual(props,{});
-  else {
+  else if (tool.name==="getCsvExport") {
+    assert.equal(props.jobId.pattern,"^[0-9a-f]{48}$");
+  } else if (tool.name==="exportStatistics") {
+    assert.equal(props.sourceTool.enum.length,21);
+    assert.equal(props.parameters.additionalProperties,false);
+  } else {
     const corpus=props.corpus.properties.type;
     if (state.mcp.mainOnly.includes(tool.name)) assert.equal(corpus.const,"MAIN");
     else if (state.mcp.parallelOnly.includes(tool.name)) assert.equal(corpus.const,"PARA");
@@ -97,6 +106,10 @@ for (const tool of result.tools) {
       assert.ok(props.after.pattern);
     } else assert(!props.after && !props.limit);
     if(tool.name==="getParallelContexts")assert(tool.inputSchema.required.includes("foreignWords"));
+  }
+  if (makesFile||tool.name==="getCsvExport") {
+    assert.equal(tool._meta.ui.resourceUri,"ui://rnc-public/csv/v1.html");
+    assert.equal(tool.outputSchema.properties.retentionHours.const,24);
   }
   if (tool.name==="batchCount") {
     assert.equal(props.queries.minItems,2);

@@ -8,7 +8,7 @@ RNC Public is an independent integration with the [Russian National Corpus API](
 
 ## Release of 19 December 2026
 
-**Worker version 16** serves 100% of public traffic on Workers Free. All 20 previous tool definitions are unchanged. The server advertises 24 read-only tools. OpenAI's [automatic hosted MCP check](https://developers.openai.com/plugins/deploy/app-review#continuous-review-and-tool-updates) published `countFiltered`, `getContexts` and `getParallelContexts`. That brings the ChatGPT total to **23**. The only finding asks for further review of `exportContexts`. This tool is unavailable in ChatGPT. Use the independent [website export form](https://rnc-public-api-free.rnc-public-free.workers.dev/export). No manual review was requested.
+**Worker version 18** serves all Public traffic on Workers Free. The OpenAI publisher overview listed 26 active tools at 17:16 UTC. The previous 23 tool definitions remain unchanged. The new CSV actions `exportContexts`, `exportStatistics` and `getCsvExport` are published. The separate server instructions have one finding and are not published. No manual review or package resubmission was requested. See [OpenAI’s review process](https://developers.openai.com/plugins/deploy/app-review) and the [release record](release-state.json).
 
 The ChatGPT package remains 3.1.1. The updated logo, copy and research skill are outside this server release. The existing listing's SYNTAX warning and statistics-only description predate the current functionality. See the [support page](https://rnc-public-api-free.rnc-public-free.workers.dev/support).
 
@@ -21,17 +21,25 @@ Every outbound RNC request uses `X-RNC-Client: rnc-proxy-chatgpt-public` and `Us
 | `countFiltered` | Counts and available denominators for structured grammar, distance and bibliographic constraints |
 | `getContexts` | Up to five monolingual examples, with up to 15 more on explicit continuation |
 | `getParallelContexts` | The same sequence for PARA, keeping both sides of each aligned group together |
-| `exportContexts` | Builds a browser link on explicit request. Server only, pending further review in ChatGPT |
+| `exportContexts` | Creates a CSV of matching passages or aligned pairs. Set `maxRows` to the requested sample size. Omit it for all available results. |
+| `exportStatistics` | Creates a CSV from one of 21 supported sources, including annual series and counts. Use the original `sourceTool` and validated `parameters`. |
+| `getCsvExport` | Reads the same job’s progress, coverage, preview, link and exact UTC expiry. No fresh search. |
 
 Use 1–5 positions in `words` and, for PARA, a separate `foreignWords` array. Use a literal lemma or form in at least one position on each side. All tags in `grammar` must hold, while `anyGrammar` specifies alternatives. Subsequent positions take signed `distanceFrom` and `distanceTo` in the range −100 to 100. Combine `metadata` fields such as author, title, creation years, category, genre, text type, translator and region where the corpus supports them. See the [Russian examples](TOOLS_RU.md).
 
 Keep the conditions unchanged and pass the first response's `next` as `after` for one continuation. If the returned prefix changes, `CONTEXTS_CHANGED` prevents an unverified continuation. Cite author, title, year or date range, and any translation credits as supplied. A preview may mark shortened passages with ellipses. Several hits can share one context. A missing credit or count remains unknown.
 
-### Website export
+### CSV in the same conversation
 
-Open the [form](https://rnc-public-api-free.rnc-public-free.workers.dev/export) and enter a query or try the small science-fiction example. The form creates a link locally. Its fragment encodes all terms and filters. Anyone with the link can read them. The first page is requested only on demand. Check the estimated number of pages, then save the first page or proceed. The browser requests one page at a time with a 13-second interval between subsequent pages. It saves progress in IndexedDB. Resume by reopening the same link in the same profile. A timeout stops collection on the failed page. The next explicit continuation starts there.
+Ask all questions with RNC Public connected. A request for five examples stays in chat. For 6–20 use the initial page and one continuation for the remaining rows. The number requested by the user governs the choice. A count of 10,000 hits is still a count. A request for more than 20 rows, all rows or a file of any size calls for a CSV. Tool selection is made by the client. The release includes a colleague test for this behavior.
 
-CSV protects spreadsheet formula cells. JSONL preserves the original projected values and hit lists. The JSON report records the search, corpus totals, collected counts and warnings. Treat only `complete: true` as reconciled coverage. The service requests up to 50 snippets per document for export. The source may limit pages or matches. Fewer results, unverified counts, missing pairs, repeated documents or a changed result set can prevent completion. Save the verified portion and its report. Clear the browser copy after saving on shared machines. The service does not provide complete works, long-running server jobs, arbitrary source queries or account diagnostics.
+The CSV actions start fresh queries. The response includes up to five preview rows. A slow job can return `preparing`. The chat component checks the same job with `getCsvExport`. A status button and the original conversation provide a way to ask again without starting another job. A ready or partial result includes an attachment link in the text and structured result. The MCP Apps component is optional. No web form is part of this flow.
+
+**Anyone with the URL or job identifier can access the file until its UTC expiry, 24 hours after readiness.** The link contains a random identifier. Keep it private. The Worker serves the file as UTF-8 CSV with a BOM and protects formula-like text. Ready files are read without a new RNC request. Expiration does not affect a copy saved on the user’s device or material already shown in chat. See the [privacy policy](https://rnc-public-api-free.rnc-public-free.workers.dev/privacy).
+
+Verify `rows`, `totalHits` and `totalDocuments` separately. Multiple hits may share a passage. A numbered sample can be ready and satisfy the requested size while `complete` remains false. Source coverage warnings still apply. Use `complete` to check a request for all available results. A partial CSV indicates missing rows. A failed job provides no link. Missing years and lower bounds remain distinguishable in a time series.
+
+The existing SQLite Durable Object stores temporary files in chunks. It processes context pages sequentially, with ten documents requested per page and a 13-second interval. The service stops on source limits, a quota or an error. It also limits preparation to 24 hours, each file to 128 MiB, total file data to 384 MiB, in-progress jobs to eight and stored jobs to 2,048. Expiry is enforced on every read. A scheduled alarm removes expired data even if the user leaves the chat. The earlier website workflow still supports local CSV and JSONL exports from saved searches and browser storage.
 
 ### Corpus totals and counts
 
@@ -76,9 +84,9 @@ A value of 1 in an option map records presence. A source form may advertise more
 
 ## Shared allowance
 
-All users and tools share **1,000 RNC API attempts per UTC day**. Discovery, local health checks, rejected arguments and requests blocked during a source cooldown use no RNC attempts. Generating a link and opening the form are free of RNC calls. Each preview, continuation or export page uses one attempt when sent. Batch comparisons charge each item immediately before sending it, up to three. A failure stops the sequence. `completed` can contain the earlier results and `failedIndex` is zero-based. Do not retry completed items.
+All users and tools share **1,000 RNC API attempts per UTC day**. Discovery, local health checks, rejected arguments and requests blocked during a source cooldown use no RNC attempts. Downloading a ready file and reading its status cost no RNC requests. An export uses the usual allowance of the source operation. An export of the local service status uses none. Each preview, continuation or export page uses one attempt when sent. Batch comparisons charge each item immediately before sending it, up to three. A failure stops the sequence. `completed` can contain the earlier results and `failedIndex` is zero-based. Do not retry completed items.
 
-Failed and timed-out upstream requests consume attempts. There is no automatic retry. A source 429 pauses the live object for the specified interval or 60 seconds by default. Local exhaustion returns HTTP 429 with `DAILY_LIMIT_REACHED` and the UTC reset. [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) and [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) have separate usage limits.
+Failed and timed-out upstream requests consume attempts. There is no automatic retry. A source 429 pauses the live object for the specified interval or 60 seconds by default. New searches after exhaustion receive HTTP 429 with `DAILY_LIMIT_REACHED` and the UTC reset. A job interrupted by this limit returns a partial file if rows are available. [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) and [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) have separate usage limits.
 
 ## Verification
 
@@ -89,17 +97,18 @@ node --test rnc-public/quota.test.mjs
 node rnc-public/verify-samples.mjs
 node rnc-public/verify-contexts.mjs
 node rnc-public/verify-live.mjs
+node rnc-public/verify-chat-csv.mjs
 ```
 
-The first command tests the quota logic using local SQLite. The second checks the recorded numeric outputs and denominators. The third checks the context evidence, citation counts and export coverage. The fourth reads the live pages, form, scripts, health response and MCP definitions. It does not measure remaining capacity.
+The checks cover the SQLite budget, recorded numerical cases, historical and current coverage, the published website, MCP discovery, tool annotations and the UI resource. Discovery alone creates no files. The server catalog and the publication status in the OpenAI portal are different observations.
 
-With the patched Worker source and its dependencies available, run `node rnc-public/verify-headers.mjs /path/to/worker`. This offline check intercepted 35 outbound requests, including both batch items, continuations and export pages. It verified the headers and one reservation per request.
+With the patched source and dependencies available, run `node rnc-public/verify-headers.mjs /path/to/rnc-public-api-free`. It checks 42 routes and intercepts 41 outbound requests locally. It uses a fixture credential.
 
-An optional `node rnc-public/verify-samples.mjs --live` replays the 24 examples. **This costs up to 24 RNC attempts** and stops on the first failure or difference. Source updates can change reference numbers. Never run this loop as a scheduled health check.
+An optional `node rnc-public/verify-chat-csv.mjs --run=health` creates a temporary local-status CSV without corpus calls. To repeat the production pilot, add `--run=parallel,years,numbers,sample,all,chat,count,small` instead. **This creates temporary files and spends real RNC attempts.** The recorded run used 11. The script checks the page estimate before the all-results case and stops on a failure. Keep the optional `--show-sample-link` flag out of shared logs. The older statistical replay with `node rnc-public/verify-samples.mjs --live` can spend 24 attempts.
 
-The release passed 44 Worker tests with simulated upstream responses and 3 independent quota tests. Version 14's live replay covered the original 20 tools in 24 cases. Eight earlier cases matched their previous results. Four count comparisons matched independent checks.
+Node.js 22.16.0 passed 56 Worker tests plus three independent quota tests. The release patch replay matched all 41 files. Tests include timeouts, expired links, matching requested quantities, duplicate or reordered source pages, restart handling and data that spans several chunks. Expiry was checked with a controlled SQLite clock. A simulated host tested the inline card at 320 pixels in two languages.
 
-Version 16 passed 13 live observations with 10 RNC attempts. The filtered MAIN result was 428 hits in 154 documents. The Russian–English example gave 921 hits in 132 documents. Each returned 5 then 15 unique contexts with the requested credits. The three-page MAIN export for 2000–2009 contained 94 contexts, 98 hits and 24 documents. The single sampled PARA export page remained correctly marked partial. The [release record](release-state.json) separates this run from version 14's numeric replay and version 15's timeouts.
+The production MCP replay checked seven CSV files with GET and HEAD. The filtered MAIN query for genitive plural «книга» in science fiction during 2000–2009 returned 98 hits in 24 documents. The three-page file contained 94 passages. The same conditions produced a 21-row CSV, a 5-row CSV and 5 + 15 inline examples. A bilingual sample delivered five pairs and preserved a warning about source coverage. A 21-year table, a SYNTAX count and the local health file also passed. No passage, job identifier or download URL is stored in this repository.
 
 
 The concurrency test admitted exactly 64 of 80 simultaneous attempts after 936 had been spent. A separate mixed-batch test allowed exactly 14 more attempts after 986. Only local tests filled the budget.
@@ -112,6 +121,7 @@ The patches apply to the dedicated version 8 source tree in this order.
 2. [Website](homepage.patch) added the repository link.
 3. [Numeric statistics](public-statistics.patch) added three tools, fixed SYNTAX through the documented GET endpoint and handled missing counts and source backoff.
 4. [Research tools](research-tools.patch) added 14 public operations, numeric response filters, quota tests, website documentation and a regression suite.
-5. [Contexts and export](contexts.patch) adds the four new definitions, identification headers, website form, quota sharing, bounded response times and regression tests. The patch applies directly to the version 14 source tree and includes the version 15 changes.
+5. [Contexts and export](contexts.patch) added filtered counts, citations, bilingual examples, identification headers and the earlier browser export through version 16.
+6. [Chat CSV](chat-csv.patch) applies to version 16 and includes all server changes through version 18, the inline component, storage, documentation pages and regression tests.
 
 The full Worker tests use this separate source tree. The public repository contains release patches, evidence and standalone checks. The repository root's `wrangler.jsonc`, OpenAPI files and deploy script belong to a separate MyGPT service. Do not use them to deploy RNC Public.
