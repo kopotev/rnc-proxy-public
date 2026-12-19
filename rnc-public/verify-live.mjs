@@ -1,0 +1,60 @@
+// Read public pages, health and MCP metadata only. Never invoke a corpus tool.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const state = JSON.parse(readFileSync(new URL("./release-state.json", import.meta.url), "utf8"));
+const origin = "https://rnc-public-api-free.rnc-public-free.workers.dev";
+const call = (path, init = {}) => fetch(origin + path, {
+  ...init, redirect: "error", signal: AbortSignal.timeout(15000)
+});
+for (const path of ["/", "/support", "/terms"]) {
+  const response = await call(path);
+  assert.equal(response.status, 200, path);
+  const html = await response.text();
+  const amount = state.budget.dailyAttempts.toLocaleString("en-US");
+  assert.ok(html.includes(amount + " RNC API attempts"), "Check the published limit at " + path);
+  assert.doesNotMatch(html, /\b64 RNC API attempts\b/);
+  console.log(path, amount, "attempts");
+}
+const health = await call("/health");
+assert.equal(health.status, 200);
+assert.equal((await health.json()).service, state.worker.name);
+
+let protocol = "2025-03-26";
+async function metadata(id, method, params) {
+  assert.ok(["initialize", "notifications/initialized", "tools/list"].includes(method));
+  const response = await call("/mcp", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": protocol
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id, method, params })
+  });
+  if (id === undefined) {
+    assert.equal(response.status, 202);
+    await response.body?.cancel();
+    return;
+  }
+  assert.equal(response.status, 200, method);
+  const body = await response.json();
+  assert.equal(body.id, id);
+  assert.ok(body.result && !body.error, method);
+  return body.result;
+}
+const init = await metadata(1, "initialize", {
+  protocolVersion: protocol, capabilities: {},
+  clientInfo: { name: "rnc-public-quota-check", version: "1.0.0" }
+});
+assert.equal(init.serverInfo.name, state.worker.name);
+protocol = init.protocolVersion;
+await metadata(undefined, "notifications/initialized", {});
+const result = await metadata(2, "tools/list", {});
+assert.ok(!result.nextCursor);
+assert.deepEqual(result.tools.map(t => t.name).sort(), [...state.mcp.tools].sort());
+for (const tool of result.tools) {
+  assert.equal(tool.annotations.readOnlyHint, true);
+  assert.equal(tool.inputSchema.properties.corpus.properties.type.enum.length, state.mcp.corpora);
+}
+console.log("Health and discovery passed.", result.tools.map(t => t.name).join(", "));
