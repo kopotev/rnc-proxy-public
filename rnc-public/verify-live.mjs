@@ -14,6 +14,9 @@ for (const path of ["/", "/support", "/terms"]) {
   const amount = state.budget.dailyAttempts.toLocaleString("en-US");
   assert.ok(html.includes(amount + " RNC API attempts"), "Check the published limit at " + path);
   assert.doesNotMatch(html, /\b64 RNC API attempts\b/);
+  if (path === "/") {
+    assert.ok(html.includes('href="https://github.com/kopotev/rnc-proxy-public"'), "Missing project repository link");
+  }
   console.log(path, amount, "attempts");
 }
 const health = await call("/health");
@@ -55,6 +58,10 @@ assert.ok(!result.nextCursor);
 assert.deepEqual(result.tools.map(t => t.name).sort(), [...state.mcp.tools].sort());
 for (const tool of result.tools) {
   assert.equal(tool.annotations.readOnlyHint, true);
-  assert.equal(tool.inputSchema.properties.corpus.properties.type.enum.length, state.mcp.corpora);
+  const corpus = tool.inputSchema.properties.corpus.properties.type;
+  if (state.mcp.mainOnly.includes(tool.name)) assert.equal(corpus.const, "MAIN");
+  else assert.equal(corpus.enum.length, state.mcp.corpora);
+  assert.equal(tool.annotations.destructiveHint, false);
+  assert.deepEqual(tool._meta.securitySchemes, [{ type: "noauth" }]);
 }
 console.log("Health and discovery passed.", result.tools.map(t => t.name).join(", "));

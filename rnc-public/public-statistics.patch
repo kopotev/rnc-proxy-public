@@ -1,0 +1,428 @@
+diff --git a/public-pages/index.html b/public-pages/index.html
+--- a/public-pages/index.html
++++ b/public-pages/index.html
+@@ -29,3 +29,6 @@
+       <li>Matches for one lemma, such as <q lang="ru">книга</q>.</li>
++      <li>Where available, a breakdown of corpus totals by disambiguation type.</li>
++      <li>In MAIN, counts for a selected part of speech and creation-date statistics for a single lemma from the RNC Word Portrait.</li>
+     </ul>
++    <p>New tools become available in ChatGPT after their individual checks. For creation dates, select up to 25 consecutive years. A text dated to several years contributes to each overlapping year. Do not sum annual figures. Missing figures are unknown. When only some groups report counts, <code>minimumHits</code> gives a lower bound.</p>
+     <p>Counts can include the number of matching texts and occurrences per million words when those figures can be derived from the source. Corpus availability depends on the official RNC API. The integration returns aggregate numbers only, with no corpus excerpts or concordance lines.</p>
+@@ -33,3 +36,3 @@
+     <h2>Using the integration</h2>
+-    <p>Once RNC Public MCP is available in your ChatGPT directory, add it and ask for a statistic or count in a specific corpus. For example, ask <q>How many word tokens are in MAIN?</q> You do not need to supply an RNC account or API key. The service runs on Cloudflare Workers Free and shares a limit of 1,000 RNC API attempts per UTC day across all users.</p>
++    <p>Add <a href="https://chatgpt.com/plugins/plugin_asdk_app_6b14725a92fc8191885b7e55d076f861">RNC Public in ChatGPT</a> and ask for a statistic or count in a specific corpus. For example, ask <q>How many word tokens are in MAIN?</q> You do not need to supply an RNC account or API key. The service runs on Cloudflare Workers Free and shares a limit of 1,000 RNC API attempts per UTC day across all users.</p>
+     <p><a href="https://github.com/kopotev/rnc-proxy-public">RNC Public on GitHub</a> · Tool documentation, release notes and verification scripts.</p>
+diff --git a/public-pages/privacy.html b/public-pages/privacy.html
+--- a/public-pages/privacy.html
++++ b/public-pages/privacy.html
+@@ -25,3 +25,3 @@
+     <h2>ChatGPT and corpus requests</h2>
+-    <p>OpenAI processes your conversation in ChatGPT under its policies and your account settings. When ChatGPT calls the integration, it sends a tool request to the integration's Cloudflare Worker. For a lookup the Worker sends the corpus code to the Russian National Corpus (RNC) API, along with a language code if requested for the parallel corpus. For a count it also sends the single word form or lemma supplied for the lookup. The integration does not forward your full chat, ChatGPT account details, or contact information to the RNC. Choose search terms you are comfortable sending to the RNC. <a href="https://openai.com/policies/">OpenAI policies</a> · <a href="https://ruscorpora.ru/page/privacy">RNC privacy policy</a></p>
++    <p>OpenAI processes your conversation in ChatGPT under its policies and your account settings. When ChatGPT calls the integration, it sends a tool request to the integration's Cloudflare Worker. For a lookup the Worker sends the corpus code to the Russian National Corpus (RNC) API, along with a language code if requested for the parallel corpus. For a count it also sends the single word form or lemma and, if selected, a part-of-speech code. For a creation-date breakdown, the Worker requests the RNC Word Portrait statistics for that lemma and selects the requested years locally. For lexical counts in SYNTAX, the word is included in the query string of the HTTPS request to the RNC. The integration does not forward your full chat, ChatGPT account details, or contact information to the RNC. Choose search terms you are comfortable sending to the RNC. <a href="https://openai.com/policies/">OpenAI policies</a> · <a href="https://ruscorpora.ru/page/privacy">RNC privacy policy</a></p>
+     <p>The publisher's RNC API credential is stored as an encrypted Cloudflare Worker secret. The Worker uses the same credential for statistics and counts. The RNC API may supply corpus excerpts alongside counts. The Worker processes the response in memory and returns only aggregate numbers to ChatGPT.</p>
+diff --git a/public-pages/support.html b/public-pages/support.html
+--- a/public-pages/support.html
++++ b/public-pages/support.html
+@@ -28,2 +28,7 @@
+
++    <p>A source HTTP 429 means that the RNC has asked for a pause. Wait for the indicated number of seconds before trying again. The Worker does not retry automatically. This can happen before the project reaches its daily limit.</p>
++
++    <h2>SYNTAX searches</h2>
++    <p>Lexical searches in SYNTAX now use the RNC API's GET request. On 19 December 2026 both the lemma <q lang="ru">книга</q> and the exact form <q lang="ru">книги</q> returned counts. The earlier warning in the ChatGPT listing describes the previous behavior.</p>
++
+     <h2>ChatGPT access</h2>
+diff --git a/src/budget.js b/src/budget.js
+--- a/src/budget.js
++++ b/src/budget.js
+@@ -1,2 +1,2 @@
+-import {parseOperation} from "./schema.js";
++import {parseOperation, statisticsTools} from "./schema.js";
+ import {fetchAggregates, PublicError, readBoundedJson} from "./upstream.js";
+@@ -33,2 +33,3 @@
+ export function getNativeTools(env) {
++  if (env.PUBLIC_NATIVE_API === undefined) return statisticsTools;
+   if (env.PUBLIC_NATIVE_API === "aggregates") return numericSearchTools;
+@@ -38,3 +39,3 @@
+ export function requestBodyLimit(env) {
+-  return getNativeTools(env).length ? 24 * 1024 : 8192;
++  return ["true", "aggregates"].includes(env.PUBLIC_NATIVE_API) ? 24 * 1024 : 8192;
+ }
+@@ -48,2 +49,7 @@
+
++  if (env.PUBLIC_NATIVE_API === undefined) {
++    const [, descriptor] = statisticsTools.find(([name]) => name === value.name);
++    const parsed = descriptor.inputSchema.safeParse(value.arguments);
++    return parsed.success ? {name: value.name, arguments: parsed.data} : null;
++  }
+   const native = NATIVE_TOOLS[value.name];
+@@ -71,2 +77,3 @@
+     this.env = env;
++    this.pauseUntil = 0;
+     this.sql = state.storage.sql;
+@@ -97,2 +104,8 @@
+       }
++      // One in-memory backoff across the public tools. Do not spend a slot
++      // or retry a search while the source has asked this instance to wait.
++      const remaining = Math.ceil((this.pauseUntil - Date.now()) / 1000);
++      if (remaining > 0) {
++        return Response.json({code:"SOURCE_HTTP_ERROR", upstreamStatus:429, retryAfterSeconds:remaining}, {status:502});
++      }
+       admitAttempt();
+@@ -106,3 +119,7 @@
+       }
+-      return Response.json({code: error.code, upstreamStatus: error.upstreamStatus}, {status: error.status});
++      if (error.upstreamStatus === 429 && error.retryAfterSeconds) {
++        this.pauseUntil = Math.max(this.pauseUntil, Date.now() + error.retryAfterSeconds * 1000);
++      }
++      return Response.json({code: error.code, upstreamStatus: error.upstreamStatus,
++        retryAfterSeconds: error.retryAfterSeconds}, {status: error.status});
+     }
+diff --git a/src/index.js b/src/index.js
+--- a/src/index.js
++++ b/src/index.js
+@@ -68,2 +68,6 @@
+               error.upstreamStatus = data.upstreamStatus;
++              if (data.upstreamStatus === 429 && Number.isSafeInteger(data.retryAfterSeconds) &&
++                  data.retryAfterSeconds > 0 && data.retryAfterSeconds <= 86400) {
++                error.retryAfterSeconds = data.retryAfterSeconds;
++              }
+             }
+diff --git a/src/schema.js b/src/schema.js
+--- a/src/schema.js
++++ b/src/schema.js
+@@ -33,2 +33,24 @@
+
++// Additional public inputs stay in the same one-literal / single-request scope.
++const main = z.strictObject({type: z.literal("MAIN")});
++const partOfSpeech = z.enum(["S", "V", "A", "ADV"])
++  .describe("RNC tag: S for noun, V for verb, A for adjective, ADV for adverb.");
++const year = z.number().int().min(1).max(9999);
++export const statisticsTools = Object.freeze([
++  ["getCorpusStatsDetails", {
++    description: "Get numeric corpus totals and available counts by disambiguation type. Use this instead of getCorpusStats when a breakdown is needed. A group can combine labels. Groups may overlap, so do not sum them. Missing groups are unavailable.",
++    inputSchema: schemas.getCorpusStats,
++  }],
++  ["countByPartOfSpeech", {
++    description: "Count one literal lemma or surface form in MAIN with a part-of-speech restriction. Homonymous analyses can overlap. Returns hits and, where available, texts, corpus size and occurrences per million corpus tokens. No examples.",
++    inputSchema: z.strictObject({corpus: main, term: lexicalItem, match: z.enum(["lemma", "form"]), partOfSpeech}),
++  }],
++  ["getLemmaDateStats", {
++    description: "Get creation-date statistics for one lemma in MAIN from the RNC Word Portrait. Select up to 25 consecutive years. Intervals count in every overlapping year. Never sum years. minimumHits is only a lower bound when groups lack counts. Missing years are unknown.",
++    inputSchema: z.strictObject({corpus: main, lemma: lexicalItem.refine(s => !s.includes("-")),
++      partOfSpeech: partOfSpeech.optional(), yearFrom: year, yearTo: year})
++      .refine(v => v.yearTo >= v.yearFrom && v.yearTo - v.yearFrom < 25),
++  }],
++]);
++
+ export function parseOperation(value) {
+diff --git a/src/upstream.js b/src/upstream.js
+--- a/src/upstream.js
++++ b/src/upstream.js
+@@ -47,2 +47,82 @@
+ }
++const disambiguation = new Set([
++  "DISAMBIGUATION_DEFAULT", "MANUALLY_DISAMB", "AUTO_DISAMB", "NOT_DISAMB", "NO_GRAMM_MARKUP",
++]);
++function corpusDetails(raw) {
++  const result = {totals: aggregateStatistics(raw)};
++  const groups = {};
++  for (const row of Array.isArray(raw.subStats) ? raw.subStats : []) {
++    if (!Array.isArray(row?.disamb) || !row.disamb.length ||
++        !row.disamb.every(label => disambiguation.has(label))) continue;
++    const key = [...new Set(row.disamb)].sort().join("+");
++    if (Object.hasOwn(groups, key)) throw new PublicError("INVALID_SOURCE_RESPONSE");
++    if (object(row.vals) && ["textCount", "sentenceCount", "wordUsageCount"].some(k => safeCount(row.vals[k]) !== undefined)) {
++      groups[key] = aggregateStatistics(row);
++    }
++  }
++  if (Object.keys(groups).length) result.byDisambiguation = groups;
++  return result;
++}
++
++function dateBounds(row) {
++  const range = row?.key?.valDateRange?.v;
++  const key = row?.key?.valString?.v ?? row?.key?.valInt?.v ?? row?.key?.val_string?.v ??
++    row?.key?.val_int?.v ?? row?.humanReadable ?? row?.human_readable;
++  const match = /^(\d{1,4})(?:\s*[-–—|]\s*(\d{1,4}))?$/.exec(String(key).trim());
++  const from = safeCount(range ? range.start?.year : Number(match?.[1]));
++  const to = safeCount(range ? range.end?.year : Number(match?.[2] ?? match?.[1]));
++  return from > 0 && to >= from && to <= 9999 ? [from, to] : null;
++}
++
++// Keep intervals intact. For each requested year, add a group at most once.
++// Absent JSON counts are unknown even if another group supplied a number.
++export function lemmaDateStats(raw, {yearFrom, yearTo}) {
++  const data = raw?.statsData ?? raw?.stats_data;
++  const fields = data?.fieldStats ?? data?.field_stats;
++  const values = Array.isArray(fields) && fields.find(f => f?.field === "created")?.values;
++  if (!Array.isArray(values) || !values.length) throw new PublicError("AGGREGATES_UNAVAILABLE");
++  const bins = new Map();
++  const metrics = [["hits", "count"], ["texts", "docCount"], ["denominatorWords", "totalCount"]];
++  for (const row of values) {
++    const bounds = dateBounds(row);
++    if (!bounds) continue;
++    const [start, end] = bounds;
++    for (let year = Math.max(start, yearFrom); year <= Math.min(end, yearTo); year++) {
++      let bin = bins.get(year);
++      if (!bin) {
++        bin = {year, groups: 0, multiYearGroups: 0, groupsWithoutHits: 0, hits: 0, texts: 0, denominatorWords: 0};
++        bins.set(year, bin);
++      }
++      bin.groups++;
++      if (start !== end) bin.multiYearGroups++;
++      for (const [out, key] of metrics) {
++        const value = row[key] ?? row[key.replace("Count", "_count")];
++        if (key === "count" && value == null) {
++          bin.groupsWithoutHits++;
++          continue;
++        }
++        const n = safeCount(value);
++        if (n === undefined || !Number.isSafeInteger(bin[out] + n)) delete bin[out];
++        else bin[out] += n;
++      }
++    }
++  }
++  const years = [...bins.values()].filter(b => b.hits !== undefined && b.groupsWithoutHits < b.groups)
++    .sort((a, b) => a.year - b.year);
++  if (!years.length) throw new PublicError("AGGREGATES_UNAVAILABLE");
++  for (const bin of years) {
++    if (bin.groupsWithoutHits) {
++      // JSON omissions do not establish zeros. Keep a labelled lower bound.
++      bin.minimumHits = bin.hits;
++      delete bin.hits;
++      delete bin.texts;
++      delete bin.denominatorWords;
++      continue;
++    }
++    delete bin.groupsWithoutHits;
++    if (bin.denominatorWords > 0) bin.ipm = bin.hits / bin.denominatorWords * 1000000;
++  }
++  return {years};
++}
++
+ export function upstreamRequest(operation, token, signal) {
+@@ -54,3 +134,3 @@
+   const {name, arguments: args} = operation;
+-  if (name === "getCorpusStats") {
++  if (name === "getCorpusStats" || name === "getCorpusStatsDetails") {
+     const url = new URL("/api/v1/stats/", RNC_ORIGIN);
+@@ -59,11 +139,28 @@
+   }
++  if (name === "getLemmaDateStats") {
++    const portrait = {corpus: args.corpus, lemma: args.lemma, resultType: ["PORTRAIT_STATS"], statFields: ["created"]};
++    if (args.partOfSpeech) portrait.pos = args.partOfSpeech;
++    return new Request(new URL("/api/v1/word-portrait/", RNC_ORIGIN), {
++      method: "POST", headers: {...headers, "Content-Type": "application/json"},
++      body: JSON.stringify(portrait), redirect: "manual", signal,
++    });
++  }
++  const byPos = name === "countByPartOfSpeech";
++  const isForm = name === "countWordForm" || (byPos && args.match === "form");
++  const conditions = [{
++    fieldName: isForm ? "form" : "lex", text: {v: byPos ? args.term : isForm ? args.word : args.lemma},
++  }];
++  if (byPos) conditions.push({fieldName: "gramm", text: {v: args.partOfSpeech}});
+   const query = {
+     corpus: args.corpus,
+-    lexGramm: {sectionValues: [{subsectionValues: [{conditionValues: [{
+-      fieldName: name === "countWordForm" ? "form" : "lex",
+-      text: {v: name === "countWordForm" ? args.word : args.lemma},
+-    }]}]}]},
++    lexGramm: {sectionValues: [{subsectionValues: [{conditionValues: conditions}]}]},
+     params: {sampling: 0, pageParams: {page: 0, docsPerPage: 1, snippetsPerPage: 1, snippetsPerDoc: 1}},
+   };
+-  return new Request(new URL("/api/v1/lex-gramm/concordance", RNC_ORIGIN), {
++  const url = new URL("/api/v1/lex-gramm/concordance", RNC_ORIGIN);
++  if (args.corpus.type === "SYNTAX") {
++    // The documented GET accepts the same query. Never retry a failed POST.
++    url.searchParams.set("query", JSON.stringify(query));
++    return new Request(url, {method: "GET", headers: {...headers, "Cache-Control": "no-store"}, redirect: "manual", signal});
++  }
++  return new Request(url, {
+     method: "POST", headers: {...headers, "Content-Type": "application/json"},
+@@ -101,2 +198,6 @@
+ }
++function retryDelay(value) {
++  const seconds = value && /^\d+$/.test(value) ? Number(value) : Math.ceil((Date.parse(value) - Date.now()) / 1000);
++  return Number.isSafeInteger(seconds) && seconds > 0 ? Math.min(seconds, 86400) : 60;
++}
+ export async function fetchAggregates(operation, token, {fetchImpl = fetch, timeoutMs = UPSTREAM_TIMEOUT_MS} = {}) {
+@@ -107,6 +208,8 @@
+     // Redirects are deliberately not followed: the owner credential only goes
+-    // to the fixed RNC origin and the two documented paths above.
++    // to the fixed RNC origin and the documented paths above.
+     if (!response.ok) {
+       void response.body?.cancel().catch(() => {});
+-      throw new PublicError("SOURCE_HTTP_ERROR", 502, response.status);
++      const error = new PublicError("SOURCE_HTTP_ERROR", 502, response.status);
++      if (response.status === 429) error.retryAfterSeconds = retryDelay(response.headers.get("Retry-After"));
++      throw error;
+     }
+@@ -118,3 +221,6 @@
+     }
+-    return operation.name === "getCorpusStats" ? aggregateStatistics(raw) : aggregateCount(raw);
++    if (operation.name === "getCorpusStats") return aggregateStatistics(raw);
++    if (operation.name === "getCorpusStatsDetails") return corpusDetails(raw);
++    if (operation.name === "getLemmaDateStats") return lemmaDateStats(raw, operation.arguments);
++    return aggregateCount(raw);
+   } catch (error) {
+diff --git a/test/aggregates.test.js b/test/aggregates.test.js
+--- a/test/aggregates.test.js
++++ b/test/aggregates.test.js
+@@ -68,2 +68,21 @@
+
++test("dates count intersecting groups once per year, skip gaps and suppress incomplete or invalid counts", async () => {
++  const op = {name:"getLemmaDateStats", arguments:{corpus:{type:"MAIN"},lemma:"дом",yearFrom:2000,yearTo:2006}};
++  const run = values => fetchAggregates(op, "fixture", {fetchImpl:async () =>
++    Response.json({statsData:{fieldStats:[{field:"created",values}]}})});
++  const row = (key,n,d) => ({key:{valString:{v:key}},count:n, totalCount:d});
++  const result = await run([row("1990-2001",2,500),row("2000",3,500),row("2003",0,0),row("2004",null,100),
++    row("2004",50,200),row("2005",7,null),row("2005",1,500),row("2006",-1,800),row("not a date",70,500)]);
++  assert.deepEqual(result, {years:[
++    {year:2000,groups:2,multiYearGroups:1,hits:5,denominatorWords:1000,ipm:5000},
++    {year:2001,groups:1,multiYearGroups:1,hits:2,denominatorWords:500,ipm:4000},
++    {year:2003,groups:1,multiYearGroups:0,hits:0,denominatorWords:0},
++    {year:2004,groups:2,multiYearGroups:0,groupsWithoutHits:1,minimumHits:50},
++    {year:2005,groups:2,multiYearGroups:0,hits:8},
++  ]});
++  await assert.rejects(run([row("2000",null,300)]), /AGGREGATES_UNAVAILABLE/);
++  await assert.rejects(run([row("2008",3,100)]), /AGGREGATES_UNAVAILABLE/);
++  await assert.rejects(run([row("2000",Number.MAX_SAFE_INTEGER,100),row("2000",1,100)]), /AGGREGATES_UNAVAILABLE/);
++});
++
+ test("source failures expose fixed codes and HTTP status without response contents", async () => {
+diff --git a/test/native-gate.test.js b/test/native-gate.test.js
+--- a/test/native-gate.test.js
++++ b/test/native-gate.test.js
+@@ -73,10 +73,21 @@
+
+-test("the unset flag preserves the aggregate tool list and closes the research path at both layers", async t => {
++test("the public catalog adds only bounded statistics and closes both raw access paths", async t => {
+   const {calls, call, list, directBudget} = fixture(t);
+-  assert.deepEqual((await list()).map(tool => tool.name), aggregateNames);
+-  assert.equal((await call("getCorpusStatsDetails")).status, 400);
+-  assert.equal((await directBudget("getCorpusStatsDetails", {corpus})).status, 400);
+-  for (const name of excludedNames) {
++  const expected = [...aggregateNames, "getCorpusStatsDetails", "countByPartOfSpeech", "getLemmaDateStats"];
++  assert.deepEqual((await list()).map(tool => tool.name), expected);
++  for (const name of [...excludedNames, ...researchNames.slice(1)]) {
+     assert.equal((await call(name, {})).status, 400);
+     assert.equal((await directBudget(name, {})).status, 400);
++  }
++  for (const [name,args] of [
++    ["getCorpusStatsDetails", {corpus, diagnostic: true}],
++    ["countByPartOfSpeech", {corpus, term:"два слова", match:"lemma", partOfSpeech:"S"}],
++    ["countByPartOfSpeech", {corpus, term:"дом", match:"lemma", partOfSpeech:"S|V"}],
++    ["countByPartOfSpeech", {corpus:{type:"GICR"}, term:"дом", match:"form", partOfSpeech:"S"}],
++    ["getLemmaDateStats", {corpus, lemma:"дом", yearFrom:1990, yearTo:2015}],
++    ["getLemmaDateStats", {corpus, lemma:"дом", yearFrom:2001, yearTo:2000}],
++    ["getLemmaDateStats", {corpus, lemma:"дом", yearFrom:1990, yearTo:2001, statFields:["author"]}],
++  ]) {
++    assert.equal((await call(name, args)).status, 400);
++    assert.equal((await directBudget(name, args)).status, 400);
+   }
+diff --git a/test/worker.test.js b/test/worker.test.js
+--- a/test/worker.test.js
++++ b/test/worker.test.js
+@@ -42,3 +42,4 @@
+   const listed = (await (await rpc("tools/list")).json()).result.tools;
+-  assert.deepEqual(listed.map(t => t.name), ["getCorpusStats", "countWordForm", "countLemma"]);
++  assert.deepEqual(listed.map(t => t.name), ["getCorpusStats", "countWordForm", "countLemma",
++    "getCorpusStatsDetails", "countByPartOfSpeech", "getLemmaDateStats"]);
+   assert.ok(listed.every(t => t.annotations.readOnlyHint && t._meta.securitySchemes[0].type === "noauth"));
+@@ -92,2 +93,73 @@
+
++test("SYNTAX counts select GET directly and retain numeric fields, headers and the one-attempt rule", async t => {
++  const {calls, call} = fixture(t, {respond: () => Response.json({
++    queryStats: {wordUsageCount: "749", textCount: "189", sentenceCount: "707"},
++    corpusStats: {wordUsageCount: "1595659"}, groups: [{example: "PRIVATE"}],
++  })});
++  for (const [name, field, args] of [["countLemma", "lex", {lemma: "книга"}], ["countWordForm", "form", {word: "книги"}]]) {
++    const response = await call(name, {corpus: {type:"SYNTAX"}, ...args});
++    assert.equal(response.status, 200);
++    const result = (await response.json()).result;
++    assert.deepEqual(result.structuredContent, {hits:749, texts:189, denominatorWords:1595659, ipm:749/1595659*1e6});
++    assert.doesNotMatch(JSON.stringify(result), /PRIVATE|fixture-secret|книг/);
++    const req = calls.at(-1), url = new URL(req.url);
++    assert.equal(req.method, "GET");
++    assert.equal(req.body, null);
++    assert.equal(url.pathname, "/api/v1/lex-gramm/concordance");
++    assert.deepEqual([...url.searchParams.keys()], ["query"]);
++    assert.ok(!req.url.includes("fixture-secret"));
++    const q = JSON.parse(url.searchParams.get("query"));
++    assert.deepEqual(q.corpus, {type:"SYNTAX"});
++    assert.deepEqual(q.lexGramm.sectionValues[0].subsectionValues[0].conditionValues,
++      [{fieldName:field, text:{v:args.lemma ?? args.word}}]);
++    assert.equal(q.params.sampling, 0);
++    assert.equal(q.params.pageParams.snippetsPerPage, 1);
++  }
++  assert.equal(calls.length, 2);
++});
++
++test("public numeric tools drop excerpts, arbitrary group labels, source queries and personal metadata", async t => {
++  const {calls,call} = fixture(t, {respond: request => {
++    const url = new URL(request.url);
++    if (url.pathname === "/api/v1/stats/") return Response.json({
++      vals: {wordUsageCount:"1000"}, subStats: [
++        {disamb:["MANUALLY_DISAMB"], vals:{wordUsageCount:"100",sentenceCount:null, debug:"PRIVATE"}},
++        {disamb:["PRIVATE"], vals:{wordUsageCount:"500"}},
++      ]});
++    if (url.pathname === "/api/v1/word-portrait/") return Response.json({
++      concordanceData:{text:"PRIVATE"}, statsData:{fieldStats:[
++        {field:"author", values:[{key:{valString:{v:"PRIVATE"}},count:987}]},
++        {field:"created", values:[{key:{valString:{v:"2000–2001"}}, count:"2", docCount:1, totalCount:"1000"}]},
++      ]}});
++    return Response.json({queryStats:{wordUsageCount:"12"},groups:[{text:"PRIVATE"}]});
++  }});
++  const corpus = {type:"MAIN"};
++  const stats = (await (await call("getCorpusStatsDetails", {corpus})).json()).result;
++  assert.deepEqual(stats.structuredContent, {totals:{wordUsageCount:1000}, byDisambiguation:{MANUALLY_DISAMB:{wordUsageCount:100}}});
++  for (const match of ["lemma","form"]) {
++    const tagged = (await (await call("countByPartOfSpeech", {corpus,term:"печь",match,partOfSpeech:"S"})).json()).result;
++    assert.deepEqual(tagged.structuredContent, {hits:12});
++    const q = await calls.at(-1).json();
++    assert.deepEqual(q.lexGramm.sectionValues[0].subsectionValues[0].conditionValues,
++      [{fieldName:match==="form"?"form":"lex",text:{v:"печь"}},{fieldName:"gramm",text:{v:"S"}}]);
++  }
++  const data = (await (await call("getLemmaDateStats",{corpus,lemma:"дом",yearFrom:2001,yearTo:2002,partOfSpeech:"S"})).json()).result;
++  assert.deepEqual(data.structuredContent, {years:[{year:2001,groups:1,multiYearGroups:1,hits:2,texts:1,denominatorWords:1000,ipm:2000}]});
++  assert.doesNotMatch(JSON.stringify([stats,data]), /PRIVATE|fixture-secret|author|concordanceData/);
++  assert.equal(calls.length,4);
++  assert.deepEqual(await calls.at(-1).json(),{corpus,lemma:"дом",pos:"S",resultType:["PORTRAIT_STATS"],statFields:["created"]});
++});
++
++test("upstream 429 pauses the live instance without a second attempt, discovery stays available", async t => {
++  const {calls, call, rpc} = fixture(t, {respond: () =>
++    new Response("PRIVATE", {status:429, headers:{"Retry-After":"120"}})});
++  const first = (await (await call()).json()).result;
++  assert.deepEqual(first.structuredContent, {code:"SOURCE_HTTP_ERROR",upstreamStatus:429,retryAfterSeconds:120});
++  const next = (await (await call("countLemma", {corpus:{type:"MAIN"},lemma:"дом"})).json()).result;
++  assert.equal(next.structuredContent.upstreamStatus,429);
++  assert.ok(next.structuredContent.retryAfterSeconds > 0 && next.structuredContent.retryAfterSeconds <= 120);
++  assert.equal((await rpc("tools/list")).status,200);
++  assert.equal(calls.length,1);
++});
++
+ test("80 concurrent calls at 936 used stop at 1,000 attempts, including failed source requests", async t => {
+@@ -101,3 +173,14 @@
+   assert.equal(calls.length, 936);
+-  const responses = await Promise.all(Array.from({length: 80}, () => call()));
++  const corpus = {type:"MAIN"};
++  const mix = [
++    ["getCorpusStats", {corpus}], ["countWordForm", {corpus,word:"дом"}],
++    ["countLemma", {corpus:{type:"SYNTAX"},lemma:"дом"}], ["getCorpusStatsDetails",{corpus}],
++    ["countByPartOfSpeech",{corpus,term:"дом",match:"lemma",partOfSpeech:"S"}],
++    ["getLemmaDateStats",{corpus,lemma:"дом",yearFrom:2001,yearTo:2001}],
++  ];
++  const responses = await Promise.all(Array.from({length: 80}, async (_,i) => {
++    const r = await call(...mix[i % mix.length]);
++    // Consume each Miniflare stream as soon as its request resolves.
++    return {status: r.status, headers: r.headers, result: (await r.json()).result};
++  }));
+   assert.equal(calls.length, 1000);
+@@ -105,3 +188,3 @@
+   for (const response of responses) {
+-    const result = (await response.json()).result;
++    const result = response.result;
+     assert.equal(result.isError, true);
