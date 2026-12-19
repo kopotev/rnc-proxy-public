@@ -56,6 +56,7 @@ async function discovery() {
   const card=(await rpc("resources/read",{uri})).contents[0];
   assert.equal(card.mimeType,"text/html;profile=mcp-app");
   assert.ok(card.text.includes("getCsvExport")&&card.text.includes("ui/initialize"));
+  assert.match(card.text,/openExternal\(\{href:current\.downloadUrl,redirectUrl:false\}\)/);
   assert.deepEqual(card._meta.ui.csp,{connectDomains:[],resourceDomains:[]});
   const health=(await call("getHealth",{})).structuredContent;
   assert.equal(health.sharedDailyAttempts,1000);
@@ -108,6 +109,24 @@ async function collect(key,name,args){
   assert.match(file.headers.get("cache-control"),/no-store/);
   assert.equal(file.headers.get("referrer-policy"),"no-referrer");
   const bytes=new Uint8Array(await file.arrayBuffer());
+  // Previously rendered cards may attach a return URL. Test both forms
+  // with a synthetic conversation ID. The Worker must never redirect.
+  const back="https://chatgpt.com/c/00000000-0000-4000-8000-000000000001";
+  const old=d.downloadUrl+"?redirectUrl="+encodeURIComponent(back);
+  for(const method of ["HEAD","GET"]){
+    const legacy=await fetch(old,{method,redirect:"error",signal:AbortSignal.timeout(30000)});
+    assert.equal(legacy.status,200);
+    assert.ok(!legacy.headers.has("location"));
+    assert.match(legacy.headers.get("cache-control"),/no-store/);
+    assert.equal(legacy.headers.get("referrer-policy"),"no-referrer");
+    const body=new Uint8Array(await legacy.arrayBuffer());
+    if(method==="GET")assert.deepEqual(body,bytes);
+    else assert.equal(body.length,0);
+  }
+  for(const bad of [d.downloadUrl+"?extra=1",old+"&extra=1",d.downloadUrl+"?redirectUrl=https%3A%2F%2Fexample.invalid"]){
+    const denied=await fetch(bad,{method:"HEAD",redirect:"error",signal:AbortSignal.timeout(20000)});
+    assert.equal(denied.status,404);
+  }
   assert.equal(bytes.length,d.bytes);
   assert.ok(bytes[0]===239&&bytes[1]===187&&bytes[2]===191);
   const csv=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
@@ -121,6 +140,7 @@ async function collect(key,name,args){
   const repeat=(await call("getCsvExport",{jobId:id})).structuredContent;
   assert.ok(repeat.downloadUrl===d.downloadUrl && repeat.expiresAt===d.expiresAt);
   report({case:key,verified:true,bytes:d.bytes,records:d.rows,polls,expiresInHours:d.retentionHours,
+    legacyButtonMatches:true,otherParametersRejected:true,
     credits:d.kind==="contexts"?d.preview.filter(r=>r.author&&r.title&&r.year).length:undefined});
   assert.equal(d.status,"ready");
   if(args.maxRows)assert.equal(d.rows,args.maxRows);

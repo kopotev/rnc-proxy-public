@@ -8,7 +8,9 @@ RNC Public is an independent integration with the [Russian National Corpus API](
 
 ## Release of 19 December 2026
 
-**Worker version 18** serves all Public traffic on Workers Free. The OpenAI publisher overview listed 26 active tools at 17:16 UTC. The previous 23 tool definitions remain unchanged. The new CSV actions `exportContexts`, `exportStatistics` and `getCsvExport` are published. The separate server instructions have one finding and are not published. No manual review or package resubmission was requested. See [OpenAI’s review process](https://developers.openai.com/plugins/deploy/app-review) and the [release record](release-state.json).
+**Worker version 19** serves all Public traffic on Workers Free. The OpenAI publisher overview listed 26 active tools at 17:16 UTC. The previous 23 tool definitions remain unchanged. The new CSV actions `exportContexts`, `exportStatistics` and `getCsvExport` are published. The separate server instructions have one finding and are not published. No manual review or package resubmission was requested. See [OpenAI’s review process](https://developers.openai.com/plugins/deploy/app-review) and the [release record](release-state.json).
+
+On 19 December, the ChatGPT card in version 18 opened a URL with an extra return parameter and the download route returned HTTP 404. The text link worked. Version 19 uses [OpenAI's `redirectUrl: false` option](https://developers.openai.com/plugins/reference) for new cards. For earlier cards the download route accepts a single ChatGPT conversation return parameter and discards it before accessing storage. It never follows the address. Downloading the same 94-row file from the original card succeeded after the fix. In a new statistics card all 21 rows downloaded correctly. The years, counts and rounded IPM values matched the table in chat.
 
 The ChatGPT package remains 3.1.1. The updated logo, copy and research skill are outside this server release. The existing listing's SYNTAX warning and statistics-only description predate the current functionality. See the [support page](https://rnc-public-api-free.rnc-public-free.workers.dev/support).
 
@@ -31,7 +33,7 @@ Keep the conditions unchanged and pass the first response's `next` as `after` fo
 
 ### CSV in the same conversation
 
-Ask all questions with RNC Public connected. A request for five examples stays in chat. For 6–20 use the initial page and one continuation for the remaining rows. The number requested by the user governs the choice. A count of 10,000 hits is still a count. A request for more than 20 rows, all rows or a file of any size calls for a CSV. Tool selection is made by the client. The release includes a colleague test for this behavior.
+Ask all questions with RNC Public connected. A request for five examples stays in chat. For 6–20 use the initial page and one continuation for the remaining rows. The number requested by the user governs the choice. A count of 10,000 hits is still a count. A request for more than 20 rows, all rows or a file of any size calls for a CSV. Tool selection is made by the client. A live ChatGPT check returned 5 examples, then 15 more, and displayed 20 in chat. Asking for 21 without mentioning CSV produced a five-row preview and a 21-row download. An explicit five-row export and a request for all rows also produced files. This is one observed conversation. Use the [colleague checklist](PILOT_RU.md) to check other clients.
 
 The CSV actions start fresh queries. The response includes up to five preview rows. A slow job can return `preparing`. The chat component checks the same job with `getCsvExport`. A status button and the original conversation provide a way to ask again without starting another job. A ready or partial result includes an attachment link in the text and structured result. The MCP Apps component is optional. No web form is part of this flow.
 
@@ -106,7 +108,7 @@ With the patched source and dependencies available, run `node rnc-public/verify-
 
 An optional `node rnc-public/verify-chat-csv.mjs --run=health` creates a temporary local-status CSV without corpus calls. To repeat the production pilot, add `--run=parallel,years,numbers,sample,all,chat,count,small` instead. **This creates temporary files and spends real RNC attempts.** The recorded run used 11. The script checks the page estimate before the all-results case and stops on a failure. Keep the optional `--show-sample-link` flag out of shared logs. The older statistical replay with `node rnc-public/verify-samples.mjs --live` can spend 24 attempts.
 
-Node.js 22.16.0 passed 56 Worker tests plus three independent quota tests. The release patch replay matched all 41 files. Tests include timeouts, expired links, matching requested quantities, duplicate or reordered source pages, restart handling and data that spans several chunks. Expiry was checked with a controlled SQLite clock. A simulated host tested the inline card at 320 pixels in two languages.
+Node.js 22.16.0 passed 58 Worker tests plus three independent quota tests. The release patch replay matched all 41 files. Tests include timeouts, expired links, matching requested quantities, duplicate or reordered source pages, restart handling and data that spans several chunks. Expiry was checked with a controlled SQLite clock. A simulated host tested the inline card at 320 pixels in two languages. The current checks also exercise the ChatGPT download call and the previously rendered card through expiry.
 
 The production MCP replay checked seven CSV files with GET and HEAD. The filtered MAIN query for genitive plural «книга» in science fiction during 2000–2009 returned 98 hits in 24 documents. The three-page file contained 94 passages. The same conditions produced a 21-row CSV, a 5-row CSV and 5 + 15 inline examples. A bilingual sample delivered five pairs and preserved a warning about source coverage. A 21-year table, a SYNTAX count and the local health file also passed. No passage, job identifier or download URL is stored in this repository.
 
@@ -123,5 +125,6 @@ The patches apply to the dedicated version 8 source tree in this order.
 4. [Research tools](research-tools.patch) added 14 public operations, numeric response filters, quota tests, website documentation and a regression suite.
 5. [Contexts and export](contexts.patch) added filtered counts, citations, bilingual examples, identification headers and the earlier browser export through version 16.
 6. [Chat CSV](chat-csv.patch) applies to version 16 and includes all server changes through version 18, the inline component, storage, documentation pages and regression tests.
+7. [CSV button fix](csv-download.patch) applies to version 18. It changes the button, the download route and the regression tests for version 19.
 
 The full Worker tests use this separate source tree. The public repository contains release patches, evidence and standalone checks. The repository root's `wrangler.jsonc`, OpenAPI files and deploy script belong to a separate MyGPT service. Do not use them to deploy RNC Public.
