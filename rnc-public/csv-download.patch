@@ -1,0 +1,127 @@
+diff --git a/src/csv-widget.js b/src/csv-widget.js
+--- a/src/csv-widget.js
++++ b/src/csv-widget.js
+@@ -148,7 +148,7 @@
+ $("check").onclick=poll;
+ $("download").onclick=e=>{
+   if(!current||Date.parse(current.expiresAt)<=Date.now()){e.preventDefault();closed();return}
+-  if(window.openai?.openExternal){e.preventDefault();window.openai.openExternal({href:current.downloadUrl})}
++  if(window.openai?.openExternal){e.preventDefault();window.openai.openExternal({href:current.downloadUrl,redirectUrl:false})}
+   else if(init){e.preventDefault();send("ui/open-link",{url:current.downloadUrl},++seq)}
+ };
+ window.addEventListener("message",e=>{
+diff --git a/src/index.js b/src/index.js
+--- a/src/index.js
++++ b/src/index.js
+@@ -56,6 +56,15 @@
+       {status:err.upstreamStatus===429?429:r.status,headers});
+   } catch {return fail(503,"SERVICE_UNAVAILABLE");}
+ }
++
++// Pre-fix ChatGPT cards can append one return URL. It never authorizes a
++// download or triggers navigation. Only the CSV path reaches the store.
++function csvDownloadQuery(url) {
++  if (!url.search) return true;
++  if (url.search.length>256 || !url.search.startsWith("?redirectUrl=") || url.search.includes("&")) return false;
++  return /^https:\/\/chatgpt\.com\/c\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(url.searchParams.get("redirectUrl"));
++}
++
+ export default {
+   async fetch(request, env) {
+     const url = new URL(request.url);
+@@ -63,7 +72,7 @@
+       return Response.json({service: "rnc-public-api-free", version: "0.1.0"}, {headers: {"Cache-Control": "no-store"}});
+     }
+     if (url.pathname==="/export/page") return exportPage(request,env,url);
+-    if (/^\/csv\/[0-9a-f]{48}\.csv$/.test(url.pathname) && !url.search &&
++    if (/^\/csv\/[0-9a-f]{48}\.csv$/.test(url.pathname) && csvDownloadQuery(url) &&
+         env.PUBLIC_ENABLED==="true" && env.PUBLIC_NATIVE_API===undefined && ["GET","HEAD"].includes(request.method)) {
+       try {
+         const stub=env.PUBLIC_BUDGET.get(env.PUBLIC_BUDGET.idFromName(BUDGET_OBJECT_NAME));
+diff --git a/test/csv.test.js b/test/csv.test.js
+--- a/test/csv.test.js
++++ b/test/csv.test.js
+@@ -1,6 +1,9 @@
+ import test from "node:test";
+ import assert from "node:assert/strict";
+ import {DatabaseSync} from "node:sqlite";
++import {runInNewContext} from "node:vm";
++import worker from "../src/index.js";
++import {csvWidget} from "../src/csv-widget.js";
+ import {PublicBudget,parsePublicOperation} from "../src/budget.js";
+ import {CsvStore} from "../src/csv-store.js";
+ import {DAY,beginJob,addStatistics,describe} from "../src/csv-results.js";
+@@ -65,6 +68,73 @@
+     alarm:async(ms=next)=>{now=ms;await budget.alarm();},time:ms=>{now=ms;},next:()=>next};
+ }
+ 
++test("ChatGPT CSV buttons request a plain URL and omit the conversation address",()=>{
++  const jobId="2".repeat(48),downloadUrl=EXPORT_ORIGIN+"/csv/"+jobId+".csv";
++  const ready={jobId,kind:"contexts",status:"ready",rows:5,downloadUrl,
++    readyAt:new Date().toISOString(),expiresAt:""};
++  ready.expiresAt=new Date(Date.parse(ready.readyAt)+DAY).toISOString();
++  const elements=new Map(),opens=[];
++  const document={documentElement:{},addEventListener(){},getElementById(id){
++    if(!elements.has(id))elements.set(id,{removeAttribute(k){delete this[k]},replaceChildren(){}});
++    return elements.get(id);
++  }};
++  const window={addEventListener(){},openai:{toolOutput:ready,openExternal:x=>opens.push({...x})}};
++  window.parent=window;
++  runInNewContext(csvWidget.split("<script>")[1].split("</script>")[0],
++    {window,document,navigator:{language:"ru"},ResizeObserver:class {observe(){}},clearTimeout(){},setTimeout(){}});
++  const link=elements.get("download");
++  assert.equal(link.hidden,false);
++  assert.equal(link.href,downloadUrl);
++  let prevented=false;
++  link.onclick({preventDefault(){prevented=true;}});
++  assert.equal(prevented,true);
++  assert.deepEqual(opens,[{href:downloadUrl,redirectUrl:false}]);
++});
++
++test("ChatGPT cached CSV buttons discard the return URL before storage and respect expiry",async t=>{
++  const e=env(t),r=await e.start(job(5)),path=new URL(r.downloadUrl).pathname;
++  const chat="https://chatgpt.com/c/00000000-0000-4000-8000-000000000001";
++  const query="?redirectUrl="+encodeURIComponent(chat);
++  const seen=[];
++  const binding={idFromName:name=>name,get:()=>({fetch:(url,init)=>{
++    seen.push([url,init]);
++    return e.request(new URL(url).pathname.slice(1),null,init.method);
++  }})};
++  const get=(q,method="GET",vars={})=>worker.fetch(new Request(r.downloadUrl+q,{method}),
++    {PUBLIC_ENABLED:"true",PUBLIC_BUDGET:binding,...vars});
++  const plain=await (await get("")).text();
++  assert.ok(plain.includes("строка 0"));
++  for(const q of [query,"?redirectUrl="+chat]){
++    const res=await get(q);
++    assert.equal(res.status,200);
++    assert.equal(res.headers.has("Location"),false);
++    assert.equal(res.headers.get("Referrer-Policy"),"no-referrer");
++    assert.match(res.headers.get("Cache-Control"),/no-store/);
++    assert.equal(await res.text(),plain);
++    assert.equal((await get(q,"HEAD")).status,200);
++  }
++  assert.equal(seen.length,5);
++  for(const [url,init] of seen){
++    assert.equal(url,"https://budget.internal"+path);
++    assert.deepEqual(Object.keys(init),["method"]);
++  }
++  for(const suffix of ["?other=1","?redirectUrl=",query+"&x=1",query+"&"+query.slice(1),
++    "?redirectUrl=https://example.invalid/",query+"%3Fother%3D1",query+"%23extra",
++    "?redirectUrl=https://chatgpt.com.evil.invalid/c/1","?redirectUrl="+"a".repeat(300)]){
++    assert.equal((await get(suffix)).status,404);
++  }
++  assert.equal((await get(query,"POST")).status,404);
++  assert.equal((await get(query,"GET",{PUBLIC_ENABLED:"false"})).status,404);
++  assert.equal((await get(query,"GET",{PUBLIC_NATIVE_API:"true"})).status,404);
++  assert.equal(seen.length,5);
++  e.reset();e.time(Date.parse(r.expiresAt)-1);
++  assert.equal((await get(query,"HEAD")).status,200);
++  e.time(Date.parse(r.expiresAt));
++  for(const method of ["GET","HEAD"])assert.equal((await get(query,method)).status,404);
++  assert.equal(e.used(),1);
++  assert.equal(e.sent.length,1);
++});
++
+ test("requested 21 stops inside the last page, all keeps 25, polls and repeated downloads spend nothing",async t=>{
+   const e=env(t);
+   for (const n of [21,undefined]) {

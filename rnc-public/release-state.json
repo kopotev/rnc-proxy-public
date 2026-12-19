@@ -1,14 +1,14 @@
 {
-  "deployedAt": "2026-12-19T17:14:17.691723Z",
-  "verifiedAt": "2026-12-19T17:18:19Z",
+  "deployedAt": "2026-12-19T17:52:14.708288Z",
+  "verifiedAt": "2026-12-19T17:58:22.965Z",
   "worker": {
     "name": "rnc-public-api-free",
     "plan": "Workers Free",
-    "previousVersion": 17,
-    "version": 18,
+    "previousVersion": 18,
+    "version": 19,
     "trafficPercent": 100,
-    "bundleSha256": "686f44ed6e9216643dc7960e3429e7e70b65051d78b439a6c3eecfe56417af8b",
-    "codeChange": "Temporary in-chat context and statistics CSV. Distinguishes requested sample size from full source coverage. Site, expiry, usage and data handling updated.",
+    "bundleSha256": "b2a7665ccd7cfd0e12c631fa4d0de7e5644c47fb426b21f1f8dcf4e8d110ffe1",
+    "codeChange": "The CSV button requests a clean download URL. Previously rendered cards may send one chatgpt.com conversation return value. The Worker discards that value before accessing storage, without navigating to it. No change to tools, requests, auth, website, quota or retention.",
     "sameBudgetNamespace": true,
     "sameCounter": true,
     "outboundHeaders": {
@@ -190,14 +190,16 @@
       "pageDelaySeconds": 13,
       "cleanup": "Scheduled alarm. Reads fail at expiry even if cleanup has not run. No automatic restart of interrupted pages.",
       "format": "UTF-8 BOM, CSV, CRLF",
-      "explicitSamples": "requestSatisfied and limitedToRequest are distinct from complete. A sample can retain coverage warnings."
+      "explicitSamples": "requestSatisfied and limitedToRequest are distinct from complete. A sample can retain coverage warnings.",
+      "returnUrlHandling": "The card sets redirectUrl to false when opening a file. Compatibility is restricted to one recognized ChatGPT conversation parameter on GET/HEAD of an existing random CSV path. The return value is neither echoed nor forwarded to storage.",
+      "returnUrlReference": "https://developers.openai.com/plugins/reference"
     }
   },
   "workerTests": {
     "node": "22.16.0",
     "wrangler": "4.144.0",
     "upstream": "mock",
-    "passed": 56,
+    "passed": 58,
     "failed": 0,
     "skipped": 0,
     "remainingAfter64": 936,
@@ -247,6 +249,8 @@
       "an unresponsive transport cannot hang preview or export and costs only one attempt",
       "mixed export and searches cannot spend an extra attempt at the boundary",
       "MCP and same-origin downloads work through the actual Worker and the same SQLite budget",
+      "ChatGPT CSV buttons request a plain URL and omit the conversation address",
+      "ChatGPT cached CSV buttons discard the return URL before storage and respect expiry",
       "requested 21 stops inside the last page, all keeps 25, polls and repeated downloads spend nothing",
       "24h from readiness, including after restart and delayed cleanup, UTC counter survives deletion",
       "five available rows satisfy a five-row sample despite document caps, full retrieval retains a partial status",
@@ -282,7 +286,7 @@
       "80 concurrent calls at 936 used stop at 1,000 attempts, including failed source requests",
       "missing token and disabled service fail closed without contacting RNC"
     ],
-    "sourcePatchFilesChecked": 19,
+    "sourcePatchFilesChecked": 3,
     "standaloneSampleChecks": 24,
     "patchReplayFilesMatched": 41,
     "contextsPatchSha256": "ce9c074c70ddea09bac143192ec3fee54546a4a0e2de5cf1d03ce8ec7805b973",
@@ -299,7 +303,8 @@
         "validated download target",
         "untrusted URL hidden",
         "expired link removed"
-      ]
+      ],
+      "workerVersion": 18
     },
     "headers": {
       "catalogTools": 26,
@@ -307,12 +312,14 @@
       "networkCalls": 0
     },
     "chatCsvPatchSha256": "be76dbecc0db757c5a451dcf27829c3b95f7e83fd5fab2398dfa4ab37d404e1d",
-    "expiryEvidence": "Controlled SQLite clock and storage restart. Last millisecond before expiry available. At expiry GET and HEAD reject before scheduled cleanup. No 24-hour wall-clock wait."
+    "expiryEvidence": "Controlled SQLite clock and storage restart. Last millisecond before expiry available. At expiry GET and HEAD reject before scheduled cleanup. No 24-hour wall-clock wait.",
+    "csvDownloadPatchSha256": "b60fa7d84b5ede859c90f46b831f48a5a835825e22fe311baef2fadbc1431382",
+    "regressionReproducedOn18": true
   },
   "live": {
-    "version": 18,
-    "startedAt": "2026-12-19T17:14:45.314Z",
-    "endedAt": "2026-12-19T17:17:24.321Z",
+    "version": 19,
+    "startedAt": "2026-12-19T17:52:41.534Z",
+    "endedAt": "2026-12-19T17:58:22.965Z",
     "healthHttp": 200,
     "pages": [
       {
@@ -364,7 +371,7 @@
     "homepageRepositoryLink": true,
     "discoveryHttp": 200,
     "toolsListed": 26,
-    "verifiedAgainstPreviousDefinitions": 23,
+    "verifiedAgainstPreviousDefinitions": 26,
     "quotaExhaustedForTesting": false,
     "publicApiAttemptsInReplay": 11,
     "smokeCasesPassed": 9,
@@ -424,13 +431,13 @@
       }
     },
     "caseNotes": [
-      "Direct MCP requests to the production endpoint. Seven files checked with HEAD, GET, UTF-8, row counts, status and unchanged 24-hour expiry. The chat case calls getContexts twice.",
-      "The replay counts the RNC lookups implied by successful pages, previews and counts. No read of the shared counter. Excludes scans, version 17 and a separate connected-client lookup.",
-      "No capability URLs, job identifiers or excerpts are included. A separate colleague pilot covers selection of the tools from natural-language requests."
+      "Direct MCP checks on version 19. Seven CSV files verified by HEAD and GET with clean URLs and with a synthetic ChatGPT return parameter. Both forms matched. Unrelated query parameters returned HTTP 404.",
+      "The replay counts successful source pages, previews and counts. No read of the shared counter. Excludes real chat traffic, earlier versions, scans and other client checks.",
+      "No conversation URLs, excerpts, download links or job identifiers are included. Client behavior is recorded separately in chatAcceptance."
     ],
     "cases": [
       {
-        "at": "2026-12-19T17:14:45.704Z",
+        "at": "2026-12-19T17:52:41.534Z",
         "case": "health",
         "status": "ready",
         "rows": 1,
@@ -439,21 +446,23 @@
         "complete": true,
         "limitedToRequest": false,
         "warnings": [],
-        "createdAt": "2026-12-19T17:14:45.385Z",
-        "readyAt": "2026-12-19T17:14:45.385Z",
-        "expiresAt": "2026-12-20T17:14:45.385Z"
+        "createdAt": "2026-12-19T17:52:41.370Z",
+        "readyAt": "2026-12-19T17:52:41.370Z",
+        "expiresAt": "2026-12-20T17:52:41.370Z"
       },
       {
-        "at": "2026-12-19T17:14:46.083Z",
+        "at": "2026-12-19T17:52:42.242Z",
         "case": "health",
         "verified": true,
         "bytes": 175,
         "records": 1,
         "polls": 0,
-        "expiresInHours": 24
+        "expiresInHours": 24,
+        "legacyButtonMatches": true,
+        "otherParametersRejected": true
       },
       {
-        "at": "2026-12-19T17:15:04.059Z",
+        "at": "2026-12-19T17:56:02.508Z",
         "case": "discovery",
         "tools": 26,
         "statisticSources": 21,
@@ -461,7 +470,7 @@
         "sharedDailyAttempts": 1000
       },
       {
-        "at": "2026-12-19T17:15:05.307Z",
+        "at": "2026-12-19T17:56:03.770Z",
         "case": "parallel",
         "status": "ready",
         "rows": 5,
@@ -474,22 +483,24 @@
         "warnings": [
           "В 3 документах выдано меньше совпадений, чем указал НКРЯ."
         ],
-        "createdAt": "2026-12-19T17:15:04.055Z",
-        "readyAt": "2026-12-19T17:15:05.142Z",
-        "expiresAt": "2026-12-20T17:15:05.142Z"
+        "createdAt": "2026-12-19T17:56:02.476Z",
+        "readyAt": "2026-12-19T17:56:03.604Z",
+        "expiresAt": "2026-12-20T17:56:03.604Z"
       },
       {
-        "at": "2026-12-19T17:15:05.673Z",
+        "at": "2026-12-19T17:56:04.576Z",
         "case": "parallel",
         "verified": true,
         "bytes": 3952,
         "records": 5,
         "polls": 0,
         "expiresInHours": 24,
+        "legacyButtonMatches": true,
+        "otherParametersRejected": true,
         "credits": 5
       },
       {
-        "at": "2026-12-19T17:15:19.955Z",
+        "at": "2026-12-19T17:56:18.396Z",
         "case": "years",
         "status": "ready",
         "rows": 21,
@@ -498,21 +509,23 @@
         "complete": true,
         "limitedToRequest": false,
         "warnings": [],
-        "createdAt": "2026-12-19T17:15:18.326Z",
-        "readyAt": "2026-12-19T17:15:19.772Z",
-        "expiresAt": "2026-12-20T17:15:19.772Z"
+        "createdAt": "2026-12-19T17:56:16.821Z",
+        "readyAt": "2026-12-19T17:56:18.238Z",
+        "expiresAt": "2026-12-20T17:56:18.238Z"
       },
       {
-        "at": "2026-12-19T17:15:20.367Z",
+        "at": "2026-12-19T17:56:19.065Z",
         "case": "years",
         "verified": true,
         "bytes": 5899,
         "records": 21,
         "polls": 0,
-        "expiresInHours": 24
+        "expiresInHours": 24,
+        "legacyButtonMatches": true,
+        "otherParametersRejected": true
       },
       {
-        "at": "2026-12-19T17:15:33.413Z",
+        "at": "2026-12-19T17:56:31.830Z",
         "case": "numbers",
         "status": "ready",
         "rows": 1,
@@ -521,21 +534,23 @@
         "complete": true,
         "limitedToRequest": false,
         "warnings": [],
-        "createdAt": "2026-12-19T17:15:33.027Z",
-        "readyAt": "2026-12-19T17:15:33.249Z",
-        "expiresAt": "2026-12-20T17:15:33.249Z"
+        "createdAt": "2026-12-19T17:56:31.457Z",
+        "readyAt": "2026-12-19T17:56:31.680Z",
+        "expiresAt": "2026-12-20T17:56:31.680Z"
       },
       {
-        "at": "2026-12-19T17:15:33.748Z",
+        "at": "2026-12-19T17:56:32.425Z",
         "case": "numbers",
         "verified": true,
         "bytes": 250,
         "records": 1,
         "polls": 0,
-        "expiresInHours": 24
+        "expiresInHours": 24,
+        "legacyButtonMatches": true,
+        "otherParametersRejected": true
       },
       {
-        "at": "2026-12-19T17:15:47.148Z",
+        "at": "2026-12-19T17:56:45.719Z",
         "case": "sample",
         "status": "ready",
         "rows": 21,
@@ -546,22 +561,24 @@
         "complete": false,
         "limitedToRequest": true,
         "warnings": [],
-        "createdAt": "2026-12-19T17:15:46.442Z",
-        "readyAt": "2026-12-19T17:15:46.954Z",
-        "expiresAt": "2026-12-20T17:15:46.954Z"
+        "createdAt": "2026-12-19T17:56:44.859Z",
+        "readyAt": "2026-12-19T17:56:45.554Z",
+        "expiresAt": "2026-12-20T17:56:45.554Z"
       },
       {
-        "at": "2026-12-19T17:15:47.485Z",
+        "at": "2026-12-19T17:56:46.359Z",
         "case": "sample",
         "verified": true,
         "bytes": 9083,
         "records": 21,
         "polls": 0,
         "expiresInHours": 24,
+        "legacyButtonMatches": true,
+        "otherParametersRejected": true,
         "credits": 5
       },
       {
-        "at": "2026-12-19T17:16:00.988Z",
+        "at": "2026-12-19T17:56:59.534Z",
         "case": "all",
         "status": "preparing",
         "rows": 35,
@@ -569,7 +586,7 @@
         "totalPages": 3
       },
       {
-        "at": "2026-12-19T17:16:16.157Z",
+        "at": "2026-12-19T17:57:14.670Z",
         "case": "all",
         "status": "preparing",
         "rows": 76,
@@ -577,7 +594,7 @@
         "totalPages": 3
       },
       {
-        "at": "2026-12-19T17:16:31.312Z",
+        "at": "2026-12-19T17:57:29.778Z",
         "case": "all",
         "status": "ready",
         "rows": 94,
@@ -588,22 +605,24 @@
         "complete": true,
         "limitedToRequest": false,
         "warnings": [],
-        "createdAt": "2026-12-19T17:16:00.172Z",
-        "readyAt": "2026-12-19T17:16:27.657Z",
-        "expiresAt": "2026-12-20T17:16:27.657Z"
+        "createdAt": "2026-12-19T17:56:58.758Z",
+        "readyAt": "2026-12-19T17:57:26.129Z",
+        "expiresAt": "2026-12-20T17:57:26.129Z"
       },
       {
-        "at": "2026-12-19T17:16:31.597Z",
+        "at": "2026-12-19T17:57:30.307Z",
         "case": "all",
         "verified": true,
         "bytes": 40549,
         "records": 94,
         "polls": 2,
         "expiresInHours": 24,
+        "legacyButtonMatches": true,
+        "otherParametersRejected": true,
         "credits": 5
       },
       {
-        "at": "2026-12-19T17:16:58.373Z",
+        "at": "2026-12-19T17:57:56.773Z",
         "case": "chat",
         "first": 5,
         "continuation": 15,
@@ -612,7 +631,7 @@
         "file": false
       },
       {
-        "at": "2026-12-19T17:17:10.611Z",
+        "at": "2026-12-19T17:58:09.102Z",
         "case": "count",
         "hits": 98,
         "documents": 24,
@@ -620,7 +639,7 @@
         "file": false
       },
       {
-        "at": "2026-12-19T17:17:24.008Z",
+        "at": "2026-12-19T17:58:22.476Z",
         "case": "small",
         "status": "ready",
         "rows": 5,
@@ -631,35 +650,150 @@
         "complete": false,
         "limitedToRequest": true,
         "warnings": [],
-        "createdAt": "2026-12-19T17:17:23.331Z",
-        "readyAt": "2026-12-19T17:17:23.841Z",
-        "expiresAt": "2026-12-20T17:17:23.841Z"
+        "createdAt": "2026-12-19T17:58:21.797Z",
+        "readyAt": "2026-12-19T17:58:22.312Z",
+        "expiresAt": "2026-12-20T17:58:22.312Z"
       },
       {
-        "at": "2026-12-19T17:17:24.321Z",
+        "at": "2026-12-19T17:58:22.965Z",
         "case": "small",
         "verified": true,
         "bytes": 2398,
         "records": 5,
         "polls": 0,
         "expiresInHours": 24,
+        "legacyButtonMatches": true,
+        "otherParametersRejected": true,
         "credits": 5
       }
     ],
     "connectedClient": {
-      "at": "2026-12-19 17:18:19 UTC",
-      "ok": true,
-      "returned": 5,
-      "credits": 5,
-      "canContinue": true,
-      "stats": {
-        "hits": 98,
-        "texts": 24,
-        "subcorpusWords": 1878620,
-        "ipm": 52.165951602772246
+      "activeTools": 26,
+      "statusLookupsVerified": 4,
+      "additionalRncCallsForStatus": 0,
+      "note": "Three context status checks on version 18 and one annual statistics check on version 19. Earlier files were also retrieved directly on version 19."
+    },
+    "definitionCheck": {
+      "before": "2026-12-19T17:51:30.848Z",
+      "after": "2026-12-19T17:52:40.526Z",
+      "toolDefinitionsSha256": "0f35919452c796dce77b924329471e56479a7f49187782c0110a191a281bcdd7",
+      "initializeUnchanged": true,
+      "resourceListUnchanged": true,
+      "resourceMetadataUnchanged": true,
+      "returnAddressOptOut": true
+    },
+    "chatAcceptance": {
+      "date": "2026-12-19",
+      "client": "ChatGPT web with RNC Public (one new conversation, Russian, Chrome)",
+      "scope": "Seven prompts. First six on Worker 18. Retested the same full download on Worker 19, then asked for annual figures on Worker 19. No public conversation or example links.",
+      "first": 5,
+      "continuation": 15,
+      "distinct": 20,
+      "creditFields": [
+        "author",
+        "title",
+        "year"
+      ],
+      "hits": 98,
+      "documents": 24,
+      "subcorpusWords": 1878620,
+      "ipmRounded": 52.17,
+      "autoFileForHighCount": false,
+      "explicitTwenty": {
+        "rows": 20,
+        "file": false,
+        "reusedFirstTwoBatches": true
       },
-      "file": false,
-      "note": "This existing session exposed the earlier 23 tools. A connected five-example lookup worked. All 26 are reported active in the publisher dashboard."
+      "twentyOne": {
+        "explicitFormat": false,
+        "downloadRows": 21,
+        "preview": 5
+      },
+      "explicitFile": {
+        "downloadRows": 5,
+        "shownInChat": 5,
+        "directLinkAndViewerMatched": true
+      },
+      "fullExport": {
+        "rows": 94,
+        "documents": 24,
+        "hits": 98,
+        "observedProgressRows": 76,
+        "creditedRows": 94,
+        "singleHitRows": 90,
+        "doubleHitRows": 4,
+        "doubleHitRowNumbers": [
+          46,
+          47,
+          60,
+          77
+        ],
+        "earlierSamplesMatch": true
+      },
+      "originalCard": {
+        "httpBefore": 404,
+        "cause": "ChatGPT appended a conversation return parameter that the download route rejected.",
+        "changes": "New cards opt out. On old cards the single return parameter is discarded before storage access. No redirect.",
+        "downloadedRowsAfter": 94,
+        "matchesDirect": true,
+        "previousFilesRechecked": 3
+      },
+      "yearly": {
+        "range": [
+          2000,
+          2020
+        ],
+        "intervalPolicy": "exact",
+        "explicitFormat": false,
+        "downloadedRows": 21,
+        "yearsMatched": true,
+        "countsMatched": 21,
+        "roundedIpmMatched": 21,
+        "recalculatedIpmMatched": 21
+      },
+      "files": [
+        {
+          "case": "twentyOne",
+          "workerAtCreation": 18,
+          "rows": 21,
+          "bytes": 9083,
+          "readyAt": "2026-12-19T17:37:23.183Z",
+          "expiresAt": "2026-12-20T17:37:23.183Z",
+          "linkInChat": true,
+          "expiryInChat": true
+        },
+        {
+          "case": "explicitFile",
+          "workerAtCreation": 18,
+          "rows": 5,
+          "bytes": 2398,
+          "readyAt": "2026-12-19T17:38:39.834Z",
+          "expiresAt": "2026-12-20T17:38:39.834Z",
+          "linkInChat": true,
+          "expiryInChat": true
+        },
+        {
+          "case": "fullExport",
+          "workerAtCreation": 18,
+          "rows": 94,
+          "bytes": 40549,
+          "readyAt": "2026-12-19T17:40:36.251Z",
+          "expiresAt": "2026-12-20T17:40:36.251Z",
+          "linkInChat": true,
+          "expiryInChat": true
+        },
+        {
+          "case": "yearly",
+          "workerAtCreation": 19,
+          "rows": 21,
+          "bytes": 5899,
+          "readyAt": "2026-12-19T17:53:57.831Z",
+          "expiresAt": "2026-12-20T17:53:57.831Z",
+          "linkInChat": true,
+          "expiryInChat": true
+        }
+      ],
+      "limits": "Observed client behavior, not a guarantee of tool choice for every conversation. Counts of RNC calls in the separate automated replay exclude chat traffic."
     }
   },
   "history": [
@@ -737,6 +871,22 @@
         "parallelStatus": "partial"
       },
       "followUp": "A complete five-row PARA sample was labelled partial because some source documents did not include every hit. Version 18 separates requested sample size from exhaustive coverage, retaining warnings."
+    },
+    {
+      "version": 18,
+      "deployedAt": "2026-12-19T17:14:17.691723Z",
+      "bundleSha256": "686f44ed6e9216643dc7960e3429e7e70b65051d78b439a6c3eecfe56417af8b",
+      "change": "Temporary in-chat context and statistics CSV. Distinguishes requested sample size from full source coverage. Site, expiry, usage and data handling updated.",
+      "tools": 26,
+      "openAiPublished": 26,
+      "workerTests": 56,
+      "liveChecks": {
+        "cases": 9,
+        "publicApiAttemptsInReplay": 11,
+        "files": 7
+      },
+      "evidenceCommit": "17181881bc964435dc6a8756a2261f2ff55f1353",
+      "followUp": "In live ChatGPT, direct CSV links worked. The embedded download button opened a 404 with ChatGPT's extra return parameter. Corrected in version 19."
     }
   ],
   "numericBaseline": {
