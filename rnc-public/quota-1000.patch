@@ -1,0 +1,123 @@
+diff --git a/src/budget.js b/src/budget.js
+--- a/src/budget.js
++++ b/src/budget.js
+@@ -7,3 +7,3 @@
+
+-export const DAILY_ATTEMPTS = 64;
++export const DAILY_ATTEMPTS = 1000;
+ export const BUDGET_OBJECT_NAME = "rnc-public-api-attempts:v1";
+diff --git a/test/worker.test.js b/test/worker.test.js
+--- a/test/worker.test.js
++++ b/test/worker.test.js
+@@ -92,6 +92,13 @@
+
+-test("80 concurrent valid calls allow exactly 64 source attempts; errors consume slots and discovery still works", async t => {
++test("80 concurrent calls at 936 used stop at 1,000 attempts, including failed source requests", async t => {
+   const {calls, call, rpc} = fixture(t, {respond: () => new Response("PRIVATE TOKEN EXCERPT", {status: 500})});
++  for (let batch = 0; batch < 18; batch++) {
++    await Promise.all(Array.from({length: 52}, async () => {
++      const response = await call();
++      assert.equal((await response.json()).result.structuredContent.upstreamStatus, 500);
++    }));
++  }
++  assert.equal(calls.length, 936);
+   const responses = await Promise.all(Array.from({length: 80}, () => call()));
+-  assert.equal(calls.length, 64);
++  assert.equal(calls.length, 1000);
+   assert.equal(responses.filter(r => r.status === 429).length, 16);
+@@ -108,3 +115,3 @@
+   assert.equal((await call()).status, 429);
+-  assert.equal(calls.length, 64);
++  assert.equal(calls.length, 1000);
+ });
+diff --git a/test/aggregates.test.js b/test/aggregates.test.js
+--- a/test/aggregates.test.js
++++ b/test/aggregates.test.js
+@@ -3,5 +3,6 @@
+ import {DatabaseSync} from "node:sqlite";
++import {readFileSync} from "node:fs";
+ import {schemas, CORPORA, parseOperation} from "../src/schema.js";
+ import {aggregateStatistics, aggregateCount, safeCount, fetchAggregates, upstreamRequest, MAX_SOURCE_BYTES} from "../src/upstream.js";
+-import {PublicBudget, reserveAttempt, DAILY_ATTEMPTS} from "../src/budget.js";
++import {PublicBudget, reserveAttempt, DAILY_ATTEMPTS, BUDGET_OBJECT_NAME} from "../src/budget.js";
+
+@@ -80,2 +81,27 @@
+
++test("the 1,000-attempt release keeps the existing object and the slots already spent at the old cap", () => {
++  assert.equal(DAILY_ATTEMPTS, 1000);
++  assert.equal(BUDGET_OBJECT_NAME, "rnc-public-api-attempts:v1");
++  for (const page of ["index", "terms", "support"]) {
++    const body = readFileSync(new URL("../public-pages/" + page + ".html", import.meta.url), "utf8");
++    assert.match(body, /\b1,000 RNC API attempts\b/);
++    assert.doesNotMatch(body, /\b64 RNC API attempts\b/);
++  }
++  const db = new DatabaseSync(":memory:");
++  try {
++    const sql = {exec(q, ...args) {
++      const rows = db.prepare(q).all(...args);
++      return {toArray: () => rows};
++    }};
++    const now = Date.parse("2026-12-19T13:00:00Z");
++    const day = Math.floor(now / 86400000);
++    db.exec("CREATE TABLE usage (id INTEGER PRIMARY KEY CHECK(id=1), day INTEGER NOT NULL, n INTEGER NOT NULL)");
++    db.prepare("INSERT INTO usage (id, day, n) VALUES (1, ?, 64)").run(day);
++    new PublicBudget({storage: {sql}}, {});
++    for (let i = 0; i < 936; i++) assert.equal(reserveAttempt(sql, now), true);
++    assert.equal(reserveAttempt(sql, now), false);
++    assert.equal(db.prepare("SELECT n FROM usage WHERE id=1").get().n, 1000);
++  } finally { db.close(); }
++});
++
+ test("actual SQLite reservations are globally bounded, durable across instances, reset at UTC and resist clock rollback", () => {
+diff --git a/test/native-gate.test.js b/test/native-gate.test.js
+--- a/test/native-gate.test.js
++++ b/test/native-gate.test.js
+@@ -166,3 +166,3 @@
+
+-test("local native rejection leaves the shared 64-attempt allowance available", async t => {
++test("local native rejection leaves the shared 1,000-attempt allowance available", async t => {
+   const {calls, call, list} = fixture(t, "true");
+@@ -177,6 +177,10 @@
+
+-  const responses = await Promise.all(Array.from({length: 64}, (_, index) =>
+-    call(index % 2 === 0 ? "getCorpusStats" : "getCorpusStatsDetails")));
+-  assert.ok(responses.every(response => response.status === 200));
+-  assert.equal(calls.length, 64);
++  for (let batch = 0; batch < 20; batch++) {
++    await Promise.all(Array.from({length: 50}, async (_, index) => {
++      const response = await call(index % 2 === 0 ? "getCorpusStats" : "getCorpusStatsDetails");
++      assert.equal(response.status, 200);
++      assert.equal((await response.json()).result.isError, false);
++    }));
++  }
++  assert.equal(calls.length, 1000);
+   for (const name of ["getCorpusStats", "getCorpusStatsDetails"]) {
+@@ -187,3 +191,3 @@
+   assert.equal((await list()).length, 13);
+-  assert.equal(calls.length, 64);
++  assert.equal(calls.length, 1000);
+ });
+diff --git a/public-pages/index.html b/public-pages/index.html
+--- a/public-pages/index.html
++++ b/public-pages/index.html
+@@ -33,3 +33,3 @@
+     <h2>Using the integration</h2>
+-    <p>Once RNC Public MCP is available in your ChatGPT directory, add it and ask for a statistic or count in a specific corpus. For example, ask <q>How many word tokens are in MAIN?</q> You do not need to supply an RNC account or API key. The service runs on Cloudflare Workers Free and shares a limit of 64 RNC API attempts per UTC day across all users.</p>
++    <p>Once RNC Public MCP is available in your ChatGPT directory, add it and ask for a statistic or count in a specific corpus. For example, ask <q>How many word tokens are in MAIN?</q> You do not need to supply an RNC account or API key. The service runs on Cloudflare Workers Free and shares a limit of 1,000 RNC API attempts per UTC day across all users.</p>
+     <p><a href="https://ruscorpora.ru/api/v1/openapi.json">Official RNC API specification</a> · <a href="https://ruscorpora.ru/stats">RNC corpus statistics</a></p>
+diff --git a/public-pages/support.html b/public-pages/support.html
+--- a/public-pages/support.html
++++ b/public-pages/support.html
+@@ -26,3 +26,3 @@
+     <h2>Daily limit and unavailable results</h2>
+-    <p>The project shares 64 RNC API attempts across all users each UTC day. If it reaches the limit, try after 00:00 UTC. An API error or an unavailable statistic leaves the result unknown. You can compare it against the <a href="https://ruscorpora.ru/stats">RNC website</a>.</p>
++    <p>The project shares 1,000 RNC API attempts across all users each UTC day. If it reaches the limit, try after 00:00 UTC. An API error or an unavailable statistic leaves the result unknown. You can compare it against the <a href="https://ruscorpora.ru/stats">RNC website</a>.</p>
+
+diff --git a/public-pages/terms.html b/public-pages/terms.html
+--- a/public-pages/terms.html
++++ b/public-pages/terms.html
+@@ -25,3 +25,3 @@
+     <h2>Service scope and availability</h2>
+-    <p>Use this service to retrieve numeric corpus totals and counts for individual word forms or lemmas through the official Russian National Corpus (RNC) API. The service returns no excerpts or downloads. Availability and counts depend on the upstream corpus and API. All users share a project limit of 64 RNC API attempts per UTC day. An attempt uses the daily quota even if it fails or times out. Do not circumvent usage limits or disrupt the service.</p>
++    <p>Use this service to retrieve numeric corpus totals and counts for individual word forms or lemmas through the official Russian National Corpus (RNC) API. The service returns no excerpts or downloads. Availability and counts depend on the upstream corpus and API. All users share a project limit of 1,000 RNC API attempts per UTC day. An attempt uses the daily quota even if it fails or times out. Do not circumvent usage limits or disrupt the service.</p>
+

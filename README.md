@@ -1,3 +1,11 @@
+# Russian National Corpus integrations
+
+## RNC Public for ChatGPT
+
+[RNC Public](https://rnc-public-api-free.rnc-public-free.workers.dev/) provides corpus totals and single-word counts through three read-only MCP tools. All users share **1,000 RNC API attempts per UTC day**. See the [Public tools, limits and checks](rnc-public/README.md) and [verified release](rnc-public/release-state.json).
+
+The MyGPT Actions documentation below, the root OpenAPI files and `wrangler.jsonc` describe the separate `ruscorpora-proxy` service. Keep that configuration separate from `rnc-public-api-free`.
+
 ## What Mychat RNC can do
 
 This project provides a natural-language interface from a custom GPT to the Russian National Corpus (RNC) through a Cloudflare Worker.

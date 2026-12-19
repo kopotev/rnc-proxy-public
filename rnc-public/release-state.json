@@ -1,0 +1,85 @@
+{
+  "deployedAt": "2026-12-19T09:46:29.06772Z",
+  "verifiedAt": "2026-12-19T09:47:14.5514746Z",
+  "worker": {
+    "name": "rnc-public-api-free",
+    "plan": "Workers Free",
+    "previousVersion": 8,
+    "version": 10,
+    "trafficPercent": 100,
+    "bundleSha256": "6eac8e411b88f518164d3be582c2a04610c8f430e4e231a1ab290fdf80fea6b9",
+    "codeChange": "DAILY_ATTEMPTS only",
+    "sameBudgetNamespace": true,
+    "sameCounter": true
+  },
+  "budget": {
+    "previousDailyAttempts": 64,
+    "dailyAttempts": 1000,
+    "scope": "All Public tools and users combined",
+    "reset": "00:00 UTC",
+    "countFailures": true,
+    "retries": 0,
+    "whenExhausted": {
+      "http": 429,
+      "code": "DAILY_LIMIT_REACHED",
+      "retryAfter": true
+    }
+  },
+  "mcp": {
+    "packageVersion": "3.1.1",
+    "tools": [
+      "getCorpusStats",
+      "countWordForm",
+      "countLemma"
+    ],
+    "corpora": 24,
+    "descriptionsAndSchemasUnchanged": true
+  },
+  "workerTests": {
+    "node": "22.16.0",
+    "wrangler": "4.144.0",
+    "upstream": "mock",
+    "passed": 17,
+    "failed": 0,
+    "skipped": 0,
+    "remainingAfter64": 936,
+    "concurrency": {
+      "alreadyUsed": 936,
+      "simultaneousRequests": 80,
+      "forwarded": 64,
+      "rejectedWith429": 16,
+      "simulatedSourceStatus": 500,
+      "finalUsed": 1000
+    }
+  },
+  "live": {
+    "healthHttp": 200,
+    "pages": [
+      {
+        "path": "/",
+        "http": 200,
+        "sha256": "6c4368cccf28f10fdabac329345c109d25d7320713b5d836bc1ec282e813cecf"
+      },
+      {
+        "path": "/terms",
+        "http": 200,
+        "sha256": "1412dcfd6091fa0e4131db01f074ada126a55c92f174488c22f78150b1e751d4"
+      },
+      {
+        "path": "/support",
+        "http": 200,
+        "sha256": "4e734cdead6bfb4942397f5a6cf2d781e020e9c71c0693d7fa010c72ac18d0ee"
+      }
+    ],
+    "privacyUnchanged": true,
+    "discoveryHttp": 200,
+    "smoke": {
+      "tool": "getCorpusStats",
+      "corpus": "SYNTAX",
+      "textCount": 1392,
+      "sentenceCount": 111213,
+      "wordUsageCount": 1595659
+    },
+    "quotaExhaustedForTesting": false
+  }
+}
