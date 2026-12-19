@@ -1,16 +1,27 @@
 {
-  "deployedAt": "2026-12-19T11:46:15.35372Z",
-  "verifiedAt": "2026-12-19T12:01:44Z",
+  "deployedAt": "2026-12-19T13:42:55.138579Z",
+  "verifiedAt": "2026-12-19T13:45:14.773Z",
   "worker": {
     "name": "rnc-public-api-free",
     "plan": "Workers Free",
-    "previousVersion": 13,
-    "version": 14,
+    "previousVersion": 15,
+    "version": 16,
     "trafficPercent": 100,
-    "bundleSha256": "80cf3884f0055828f91cb71a7b07305b5732b360d0d972993aa5cb07f4c6fb9a",
-    "codeChange": "Add 14 read-only tools for controlled metadata, counts, Word Portrait, sketch comparisons and service availability",
+    "bundleSha256": "3b20e39ea97a3e83b8474dd559c9148ca37bd89d06dca3fa6c98cba52ceab164",
+    "codeChange": "Standalone export form and bounded waits for cold concordance pages. No retries. Same MCP catalog as version 15.",
     "sameBudgetNamespace": true,
-    "sameCounter": true
+    "sameCounter": true,
+    "outboundHeaders": {
+      "X-RNC-Client": "rnc-proxy-chatgpt-public",
+      "User-Agent": "rnc-proxy-chatgpt-public/0.1.0"
+    },
+    "headerEvidence": "Offline interception of outbound Worker requests, plus byte match between the tested and uploaded bundle. No RNC server logs used.",
+    "timeoutsMs": {
+      "existingSingleLookup": 10000,
+      "newInteractive": 30000,
+      "exportPage": 75000,
+      "exportBrowser": 85000
+    }
   },
   "budget": {
     "previousDailyAttempts": 64,
@@ -27,14 +38,18 @@
     "sourceThrottle": "Honor Retry-After up to 86400 seconds, default 60 seconds, in memory. Calls paused before a reservation cost no attempts.",
     "batchMinimum": 2,
     "batchMaximum": 3,
-    "charge": "One reservation immediately before each outbound RNC request. Skip remaining batch items after any error.",
+    "charge": "One reservation immediately before each outbound RNC request, including each export page, count, preview, continuation or individual batch item. Stop on failure.",
     "noRncAttempt": [
       "health",
       "getHealth",
       "initialize",
       "tools/list",
       "invalid requests",
-      "paused requests"
+      "paused requests",
+      "exportContexts",
+      "website form",
+      "opening the export link",
+      "local file save"
     ]
   },
   "mcp": {
@@ -59,7 +74,11 @@
       "getWordPortrait",
       "getWordPortraitDetails",
       "compareWordSketches",
-      "batchCount"
+      "batchCount",
+      "countFiltered",
+      "getContexts",
+      "getParallelContexts",
+      "exportContexts"
     ],
     "corpora": 24,
     "mainOnly": [
@@ -75,24 +94,71 @@
     "originalThreeDescriptionsAndSchemasUnchanged": true,
     "openAiScan": {
       "date": "2026-12-19",
-      "verifiedAt": "2026-12-19T12:01:24Z",
-      "published": 20,
-      "added": 14,
-      "findings": 0,
+      "verifiedAt": "2026-12-19T13:34:09Z",
+      "workerVersionAtScan": 15,
+      "definitionsUnchangedOnVersion16": true,
+      "published": 23,
+      "added": 3,
+      "addedTools": [
+        "countFiltered",
+        "getContexts",
+        "getParallelContexts"
+      ],
+      "findings": 1,
+      "unpublished": [
+        {
+          "name": "exportContexts",
+          "reason": "OpenAI requires further review before publication."
+        }
+      ],
+      "manualReviewRequested": false,
       "packageResubmitted": false
     },
     "parallelOnly": [
       "getParallelSearchForm",
-      "searchParallel"
+      "searchParallel",
+      "getParallelContexts"
     ],
     "originalSixDefinitionsUnchanged": true,
-    "batchMaximum": 3
+    "batchMaximum": 3,
+    "originalTwentyDefinitionsUnchanged": true,
+    "listingUpdate": "Package 3.1.1 remains live. The revised description, logo and research skill are outside this release.",
+    "contexts": {
+      "initialMax": 5,
+      "continuationMax": 15,
+      "continuations": 1,
+      "positionsPerLanguage": 5,
+      "distanceBounds": [
+        -100,
+        100
+      ]
+    },
+    "websiteExport": {
+      "path": "/export",
+      "formats": [
+        "CSV",
+        "JSONL"
+      ],
+      "report": "JSON",
+      "resume": "IndexedDB in the same browser profile and query link",
+      "docsPerPage": [
+        1,
+        5,
+        10,
+        20,
+        50
+      ],
+      "defaultDocsPerPage": 10,
+      "requestedSnippetsPerDoc": 50,
+      "automaticRetries": 0,
+      "completeOnlyIfReconciled": true
+    }
   },
   "workerTests": {
     "node": "22.16.0",
     "wrangler": "4.144.0",
     "upstream": "mock",
-    "passed": 30,
+    "passed": 44,
     "failed": 0,
     "skipped": 0,
     "remainingAfter64": 936,
@@ -128,12 +194,26 @@
       "source failures expose fixed codes and HTTP status without response contents",
       "the 1,000-attempt release keeps the existing object and the slots already spent at the old cap",
       "actual SQLite reservations are globally bounded, durable across instances, reset at UTC and resist clock rollback",
-      "the public catalog adds only bounded statistics and closes both raw access paths",
+      "website query builder and MCP agree on supported codes, filters and link fragments",
+      "invalid inputs do not produce a browser query or send a request",
+      "closed schemas accept up to five positions and reject malformed queries before quota",
+      "filtered counts combine AND, OR, syntax, direction and metadata, using only the reported denominator",
+      "five plus fifteen unique numbered contexts, bounded shorter requests and a changed result guard",
+      "parallel pairs stay in the same aligned group, respect language and translation credits",
+      "missing citations, exact zero, shortened previews, and full export of the original snippet",
+      "browser export URL contains only the validated query in a fragment, no outbound request",
+      "export walks past 20 rows, survives a restart and flags source omissions, caps and drift",
+      "CSV escapes formulas, quotes and line breaks. JSONL preserves values and multiple matches",
+      "identification headers on each path, including SYNTAX GET, PARA and each export page",
+      "an unresponsive transport cannot hang preview or export and costs only one attempt",
+      "mixed export and searches cannot spend an extra attempt at the boundary",
+      "MCP and same-origin downloads work through the actual Worker and the same SQLite budget",
+      "the public catalog separates context operations and closes both raw access paths",
       "the aggregate search mode sends structured filters and returns only approved numeric fields",
       "the enabled flag adds only the allowlist and leaves old aggregate results intact",
       "larger research bodies are opt-in and graph limits apply before a reservation",
       "local native rejection leaves the shared 1,000-attempt allowance available",
-      "20 public definitions, six unchanged and each new method works through the SDK and the SQLite object",
+      "keep the 20 statistics tools intact through the SDK and the SQLite object",
       "restricted inputs reject private metadata, redirects, raw result types, expressions and oversize batches before spending",
       "fixed paths, signed distance, literal words and ordered bilingual constraints",
       "subcorpus IPM never falls back to corpus volume and a real zero is preserved",
@@ -151,37 +231,550 @@
       "80 concurrent calls at 936 used stop at 1,000 attempts, including failed source requests",
       "missing token and disabled service fail closed without contacting RNC"
     ],
-    "sourcePatchFilesChecked": 15,
-    "standaloneSampleChecks": 24
+    "sourcePatchFilesChecked": 20,
+    "standaloneSampleChecks": 24,
+    "patchReplayFilesMatched": 36,
+    "contextsPatchSha256": "ce9c074c70ddea09bac143192ec3fee54546a4a0e2de5cf1d03ce8ec7805b973",
+    "browserFixture": {
+      "rows": 21,
+      "pages": 3,
+      "resumedAfterRows": 20,
+      "downloadEvents": [
+        "CSV",
+        "JSONL",
+        "coverage report"
+      ],
+      "standaloneFormChecks": [
+        "invalid empty input",
+        "parallel pair",
+        "editing",
+        "metadata sample",
+        "first page",
+        "restore after reload"
+      ]
+    },
+    "headers": {
+      "catalogTools": 24,
+      "interceptedRequests": 35,
+      "networkCalls": 0
+    }
   },
   "live": {
+    "version": 16,
+    "startedAt": "2026-12-19T13:43:14.131Z",
+    "endedAt": "2026-12-19T13:45:14.773Z",
     "healthHttp": 200,
     "pages": [
       {
         "path": "/",
         "http": 200,
-        "sha256": "e32df95490e2902c48c25449d91a221a8bf4d565ac07e34b24106305dccf4bcf"
+        "sha256": "69f55bb01c68d192c7582be33718d16aeab28a2295f36b4697475b0590ce98f0"
       },
       {
         "path": "/terms",
         "http": 200,
-        "sha256": "0ed0f256ca4747630be8fec86bc47b3c066d997b8fce8c4bbbc9b9a068e71fbf"
+        "sha256": "01ea0e7d1f2d033be9b8353a1d740bab7c08db0b596e3265ed3ff64a83ca7dfd"
       },
       {
         "path": "/privacy",
         "http": 200,
-        "sha256": "ea93dcdefad03d73770c8c6e7a9d3c2878293fbc4ae95e00b5d7e4950cac7806"
+        "sha256": "15764bf2ac74a7d6b9b51d46b1116be1d58af3aec369826cbca5f0904fa97d87"
       },
       {
         "path": "/support",
         "http": 200,
-        "sha256": "ef000eef833375ea1306102407c968e8dda40a6c46af4b65541723c3e99d0a85"
+        "sha256": "929d1f9fc3bb6660d9464c25a963bb09b667fcfd22b75e1c539a63ade3ff0dca"
+      },
+      {
+        "path": "/export",
+        "http": 200,
+        "sha256": "ca2fab8decacf710586fe22425d2caa3c4ccb8458ff007f61600b3da0e5a759c"
+      },
+      {
+        "path": "/export.js",
+        "http": 200,
+        "sha256": "af08cc376a727fb24a560a576c3476fc5dec43a01e5d917d5e2c8218c3e78c7e"
+      },
+      {
+        "path": "/export-data.js",
+        "http": 200,
+        "sha256": "92c91590fbac37cb74f9f1ee8fc07755d6871fab9d3dcbc4924b4a9f1e037e1c"
+      },
+      {
+        "path": "/export-form.js",
+        "http": 200,
+        "sha256": "b8c61f4669512f84d0141ed4e84e44f39e4a61961f431e4ae617ed896ba375f0"
+      },
+      {
+        "path": "/export.css",
+        "http": 200,
+        "sha256": "5f325ddae84a5b367e427c6f5e79cfca658939a452056d799dad0609829f52c4"
       }
     ],
-    "homepageRepositoryLink": "https://github.com/kopotev/rnc-proxy-public",
+    "homepageRepositoryLink": true,
     "discoveryHttp": 200,
+    "toolsListed": 24,
+    "verifiedAgainstPreviousDefinitions": 20,
     "quotaExhaustedForTesting": false,
-    "smokeCasesPassed": 24,
+    "publicApiAttemptsInReplay": 10,
+    "smokeCasesPassed": 13,
+    "inputs": {
+      "filtered": {
+        "corpus": {
+          "type": "MAIN"
+        },
+        "words": [
+          {
+            "lemma": "книга",
+            "grammar": [
+              "S",
+              "gen",
+              "pl"
+            ]
+          }
+        ],
+        "metadata": {
+          "category": "художественная",
+          "genre": "фантастика"
+        }
+      },
+      "parallel": {
+        "corpus": {
+          "type": "PARA",
+          "lang": "eng"
+        },
+        "words": [
+          {
+            "lemma": "кот"
+          }
+        ],
+        "foreignWords": [
+          {
+            "lemma": "cat"
+          }
+        ]
+      },
+      "export": {
+        "corpus": {
+          "type": "MAIN"
+        },
+        "words": [
+          {
+            "lemma": "книга",
+            "grammar": [
+              "S",
+              "gen",
+              "pl"
+            ]
+          }
+        ],
+        "metadata": {
+          "category": "художественная",
+          "genre": "фантастика",
+          "yearFrom": 2000,
+          "yearTo": 2009
+        }
+      },
+      "syntaxCount": {
+        "corpus": {
+          "type": "SYNTAX"
+        },
+        "lemma": "книга"
+      },
+      "syntaxContexts": {
+        "corpus": {
+          "type": "SYNTAX"
+        },
+        "words": [
+          {
+            "lemma": "книга"
+          }
+        ]
+      }
+    },
+    "caseNotes": "Count and preview use filtered. Parallel preview and single-page export use parallel. The three-page export uses export. SYNTAX count uses syntaxCount. syntaxContexts is a local header fixture only. Export row, document and hit totals are cumulative. No text, titles, author names, document IDs or continuation tokens retained.",
+    "cases": [
+      {
+        "name": "getHealth",
+        "at": "2026-12-19T13:43:17.339Z",
+        "result": {
+          "available": 1,
+          "declaredCorpora": 24,
+          "sharedDailyAttempts": 1000
+        }
+      },
+      {
+        "name": "exportContexts",
+        "at": "2026-12-19T13:43:17.398Z",
+        "corpus": {
+          "type": "MAIN"
+        },
+        "started": false,
+        "formats": [
+          "CSV",
+          "JSONL"
+        ],
+        "fragmentVerified": true
+      },
+      {
+        "name": "export/page",
+        "at": "2026-12-19T13:43:18.271Z",
+        "corpus": {
+          "type": "MAIN"
+        },
+        "page": 0,
+        "size": 10,
+        "rows": 35,
+        "docs": 10,
+        "hits": 35,
+        "expected": {
+          "hits": 98,
+          "texts": 24,
+          "subcorpusWords": 1878620,
+          "ipm": 52.165951602772246
+        },
+        "pages": 3,
+        "complete": false,
+        "done": false,
+        "underfilled": 0,
+        "unknown": 0,
+        "unreadable": 0,
+        "formatsChecked": [
+          "CSV",
+          "JSONL"
+        ],
+        "warnings": 0
+      },
+      {
+        "name": "export/page",
+        "at": "2026-12-19T13:43:31.081Z",
+        "corpus": {
+          "type": "MAIN"
+        },
+        "page": 1,
+        "size": 10,
+        "rows": 76,
+        "docs": 20,
+        "hits": 79,
+        "expected": {
+          "hits": 98,
+          "texts": 24,
+          "subcorpusWords": 1878620,
+          "ipm": 52.165951602772246
+        },
+        "pages": 3,
+        "complete": false,
+        "done": false,
+        "underfilled": 0,
+        "unknown": 0,
+        "unreadable": 0,
+        "formatsChecked": [
+          "CSV",
+          "JSONL"
+        ],
+        "warnings": 0
+      },
+      {
+        "name": "export/page",
+        "at": "2026-12-19T13:43:43.880Z",
+        "corpus": {
+          "type": "MAIN"
+        },
+        "page": 2,
+        "size": 10,
+        "rows": 94,
+        "docs": 24,
+        "hits": 98,
+        "expected": {
+          "hits": 98,
+          "texts": 24,
+          "subcorpusWords": 1878620,
+          "ipm": 52.165951602772246
+        },
+        "pages": 3,
+        "complete": true,
+        "done": true,
+        "underfilled": 0,
+        "unknown": 0,
+        "unreadable": 0,
+        "formatsChecked": [
+          "CSV",
+          "JSONL"
+        ],
+        "warnings": 0
+      },
+      {
+        "name": "exportContexts",
+        "at": "2026-12-19T13:43:43.947Z",
+        "corpus": {
+          "type": "PARA",
+          "lang": "eng"
+        },
+        "started": false,
+        "formats": [
+          "CSV",
+          "JSONL"
+        ],
+        "fragmentVerified": true
+      },
+      {
+        "name": "export/page",
+        "at": "2026-12-19T13:43:56.662Z",
+        "corpus": {
+          "type": "PARA",
+          "lang": "eng"
+        },
+        "page": 0,
+        "size": 1,
+        "rows": 1,
+        "docs": 1,
+        "hits": 1,
+        "expected": {
+          "hits": 921,
+          "texts": 132,
+          "corpusWords": 52036252
+        },
+        "pages": 132,
+        "complete": false,
+        "done": false,
+        "underfilled": 0,
+        "unknown": 0,
+        "unreadable": 0,
+        "formatsChecked": [
+          "CSV",
+          "JSONL"
+        ],
+        "warnings": 0
+      },
+      {
+        "name": "countFiltered",
+        "at": "2026-12-19T13:44:09.821Z",
+        "result": {
+          "hits": 428,
+          "texts": 154,
+          "subcorpusWords": 11125843,
+          "ipm": 38.46899511344893
+        },
+        "reference": true
+      },
+      {
+        "name": "getContexts",
+        "at": "2026-12-19T13:44:22.959Z",
+        "corpus": {
+          "type": "MAIN"
+        },
+        "range": [
+          1,
+          5
+        ],
+        "returned": 5,
+        "distinct": 5,
+        "stats": {
+          "hits": 428,
+          "texts": 154,
+          "subcorpusWords": 11125843,
+          "ipm": 38.46899511344893
+        },
+        "credits": {
+          "authors": 5,
+          "titles": 5,
+          "years": 5
+        },
+        "continuation": true
+      },
+      {
+        "name": "getContexts",
+        "at": "2026-12-19T13:44:36.248Z",
+        "corpus": {
+          "type": "MAIN"
+        },
+        "range": [
+          6,
+          20
+        ],
+        "returned": 15,
+        "distinct": 20,
+        "stats": {
+          "hits": 428,
+          "texts": 154,
+          "subcorpusWords": 11125843,
+          "ipm": 38.46899511344893
+        },
+        "credits": {
+          "authors": 15,
+          "titles": 15,
+          "years": 15
+        },
+        "continuation": false
+      },
+      {
+        "name": "getParallelContexts",
+        "at": "2026-12-19T13:44:48.882Z",
+        "corpus": {
+          "type": "PARA",
+          "lang": "eng"
+        },
+        "range": [
+          1,
+          5
+        ],
+        "returned": 5,
+        "distinct": 5,
+        "stats": {
+          "hits": 921,
+          "texts": 132,
+          "corpusWords": 52036252
+        },
+        "credits": {
+          "authors": 5,
+          "titles": 5,
+          "years": 5,
+          "translations": 5,
+          "translators": 5,
+          "paired": 5
+        },
+        "continuation": true
+      },
+      {
+        "name": "getParallelContexts",
+        "at": "2026-12-19T13:45:02.818Z",
+        "corpus": {
+          "type": "PARA",
+          "lang": "eng"
+        },
+        "range": [
+          6,
+          20
+        ],
+        "returned": 15,
+        "distinct": 20,
+        "stats": {
+          "hits": 921,
+          "texts": 132,
+          "corpusWords": 52036252
+        },
+        "credits": {
+          "authors": 15,
+          "titles": 15,
+          "years": 15,
+          "translations": 15,
+          "translators": 15,
+          "paired": 15
+        },
+        "continuation": false
+      },
+      {
+        "name": "countLemma",
+        "at": "2026-12-19T13:45:14.771Z",
+        "corpus": "SYNTAX",
+        "result": {
+          "hits": 749,
+          "texts": 189,
+          "denominatorWords": 1595659,
+          "ipm": 469.3985369054416
+        },
+        "reference": true
+      }
+    ],
+    "reference": {
+      "filtered": {
+        "hits": 428,
+        "texts": 154,
+        "subcorpusWords": 11125843
+      },
+      "parallel": {
+        "hits": 921,
+        "texts": 132
+      },
+      "export": {
+        "hits": 98,
+        "texts": 24,
+        "subcorpusWords": 1878620
+      },
+      "syntaxCount": {
+        "hits": 749,
+        "texts": 189
+      }
+    }
+  },
+  "history": [
+    {
+      "version": 10,
+      "deployedAt": "2026-12-19T09:46:29.06772Z",
+      "change": "Raise the shared allowance from 64 to 1000 per UTC day",
+      "bundleSha256": "6eac8e411b88f518164d3be582c2a04610c8f430e4e231a1ab290fdf80fea6b9"
+    },
+    {
+      "version": 11,
+      "deployedAt": "2026-12-19T09:59:29.398511Z",
+      "change": "Add the repository link to the public homepage"
+    },
+    {
+      "version": 12,
+      "deployedAt": "2026-12-19T10:10:08.808962Z",
+      "change": "Direct SYNTAX GET and three bounded numeric lookups",
+      "followUp": "Missing counts in date groups and a source HTTP 429 were observed. Version 13 handles both."
+    },
+    {
+      "version": 13,
+      "deployedAt": "2026-12-19T10:14:49.933309Z",
+      "bundleSha256": "fe212eea006393e894fb6d3adb62dc8505ae6b8351c6909ded4b85204cca1860",
+      "change": "Respect upstream backoff and report lower bounds when dated groups lack counts",
+      "tools": 6,
+      "openAiPublished": 6
+    },
+    {
+      "version": 14,
+      "deployedAt": "2026-12-19T11:46:15.35372Z",
+      "bundleSha256": "80cf3884f0055828f91cb71a7b07305b5732b360d0d972993aa5cb07f4c6fb9a",
+      "change": "Add 14 read-only tools for controlled metadata, counts, Word Portrait, sketch comparisons and service availability",
+      "tools": 20,
+      "openAiPublished": 20
+    },
+    {
+      "version": 15,
+      "deployedAt": "2026-12-19T13:23:58.003235Z",
+      "bundleSha256": "2071dc57b1c432b8df1e451061511ba7296e2606269185cda8decdbb5d4ddcfb",
+      "change": "Set the public RNC client ID. Add filtered counts, citations, bilingual contexts and browser export.",
+      "tools": 24,
+      "openAiPublished": 23,
+      "workerTests": 42,
+      "initialLiveChecks": {
+        "outboundAttempts": 19,
+        "upstreamTimeouts": 7
+      },
+      "followUp": "Slow RNC responses exceeded the 22 second page deadline. Version 16 gives browser export pages 75 seconds, has a standalone query form and keeps the same MCP definitions."
+    }
+  ],
+  "numericBaseline": {
+    "version": 14,
+    "tools": [
+      "getCorpusStats",
+      "countWordForm",
+      "countLemma",
+      "getCorpusStatsDetails",
+      "countByPartOfSpeech",
+      "getLemmaDateStats",
+      "getHealth",
+      "getCorpusConfig",
+      "listCorpusAttributes",
+      "getCorpusAttribute",
+      "getLexGrammSearchForm",
+      "getParallelSearchForm",
+      "searchLexGramm",
+      "searchParallel",
+      "getQueryStatistics",
+      "getYearlyDistribution",
+      "getWordPortrait",
+      "getWordPortraitDetails",
+      "compareWordSketches",
+      "batchCount"
+    ],
+    "startedAt": "2026-12-19T11:46:27.407Z",
+    "endedAt": "2026-12-19T11:51:15.423Z",
+    "publicApiAttemptsInReplay": 24,
+    "unchangedChecks": 8,
+    "independentReferenceCountMatches": 4,
     "smokeCases": [
       {
         "at": "2026-12-19T11:46:29.130Z",
@@ -937,39 +1530,6 @@
           ]
         }
       }
-    ],
-    "distinctTools": 20,
-    "startedAt": "2026-12-19T11:46:27.407Z",
-    "endedAt": "2026-12-19T11:51:15.423Z",
-    "publicApiAttemptsInReplay": 24,
-    "unchangedChecks": 8,
-    "independentReferenceCountMatches": 4
-  },
-  "history": [
-    {
-      "version": 10,
-      "deployedAt": "2026-12-19T09:46:29.06772Z",
-      "change": "Raise the shared allowance from 64 to 1000 per UTC day",
-      "bundleSha256": "6eac8e411b88f518164d3be582c2a04610c8f430e4e231a1ab290fdf80fea6b9"
-    },
-    {
-      "version": 11,
-      "deployedAt": "2026-12-19T09:59:29.398511Z",
-      "change": "Add the repository link to the public homepage"
-    },
-    {
-      "version": 12,
-      "deployedAt": "2026-12-19T10:10:08.808962Z",
-      "change": "Direct SYNTAX GET and three bounded numeric lookups",
-      "followUp": "Missing counts in date groups and a source HTTP 429 were observed. Version 13 handles both."
-    },
-    {
-      "version": 13,
-      "deployedAt": "2026-12-19T10:14:49.933309Z",
-      "bundleSha256": "fe212eea006393e894fb6d3adb62dc8505ae6b8351c6909ded4b85204cca1860",
-      "change": "Respect upstream backoff and report lower bounds when dated groups lack counts",
-      "tools": 6,
-      "openAiPublished": 6
-    }
-  ]
+    ]
+  }
 }

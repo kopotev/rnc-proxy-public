@@ -4,13 +4,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 const record = JSON.parse(readFileSync(new URL("./release-state.json",import.meta.url),"utf8"));
-const samples=record.live.smokeCases;
+const samples=record.numericBaseline.smokeCases;
 const modes=process.argv.slice(2);
 assert.ok(!modes.length || (modes.length===1 && modes[0]==="--live"),"Use no flag for offline verification, or --live");
 const live=modes.length===1;
 assert.equal(samples.length,24);
 const names=[...new Set(samples.map(s=>s.request.name))].sort();
-assert.deepEqual(names,[...record.mcp.tools].sort());
+assert.deepEqual(names,[...record.numericBaseline.tools].sort());
+assert(names.every(n=>record.mcp.tools.includes(n)));
 assert.equal(names.length,20);
 function cost({name,arguments:a}) {
   if(name==="getHealth")return 0;
@@ -56,7 +57,7 @@ if(live) {
   protocol=init.protocolVersion;
   await rpc(undefined,"notifications/initialized",{});
   const catalog=await rpc(2,"tools/list",{});
-  assert.deepEqual(catalog.tools.map(t=>t.name).sort(),names);
+  assert.deepEqual(catalog.tools.map(t=>t.name).sort(),[...record.mcp.tools].sort());
 }
 let spent=false;
 for (const [i,{request,result}] of samples.entries()) {

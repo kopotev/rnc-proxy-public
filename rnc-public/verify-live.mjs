@@ -1,5 +1,6 @@
 // Read public pages, health and MCP metadata only. Never invoke a corpus tool.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const state = JSON.parse(readFileSync(new URL("./release-state.json", import.meta.url), "utf8"));
@@ -21,6 +22,20 @@ for (const path of ["/", "/support", "/terms", "/privacy"]) {
     assert.ok(html.includes('href="https://github.com/kopotev/rnc-proxy-public"'), "Missing project repository link");
   }
   console.log(path, path==="/privacy" ? "data handling checked" : amount+" attempts");
+}
+for (const asset of state.live.pages) {
+  if (!asset.path.startsWith("/export")) continue;
+  const response=await call(asset.path);
+  assert.equal(response.status,200,asset.path);
+  assert.equal(response.headers.get("referrer-policy"),"no-referrer");
+  assert.match(response.headers.get("content-security-policy"),/frame-ancestors 'none'/);
+  const bytes=Buffer.from(await response.arrayBuffer());
+  assert.equal(createHash("sha256").update(bytes).digest("hex"),asset.sha256,asset.path);
+  if(asset.path==="/export") {
+    assert.match(bytes.toString("utf8"),/id="builder"/);
+    assert.match(bytes.toString("utf8"),/id="run"/);
+  }
+  console.log(asset.path,"matches release");
 }
 const health = await call("/health");
 assert.equal(health.status, 200);
@@ -71,6 +86,17 @@ for (const tool of result.tools) {
     if (state.mcp.mainOnly.includes(tool.name)) assert.equal(corpus.const,"MAIN");
     else if (state.mcp.parallelOnly.includes(tool.name)) assert.equal(corpus.const,"PARA");
     else assert.equal(corpus.enum.length,state.mcp.corpora);
+  }
+  if (["getContexts","getParallelContexts","countFiltered","exportContexts"].includes(tool.name)) {
+    assert.equal(props.words.maxItems,5);
+    assert.equal(props.words.minItems,1);
+    assert.ok(props.metadata.properties.author);
+    assert.ok(props.metadata.properties.title);
+    if(tool.name.startsWith("get")) {
+      assert.equal(props.limit.maximum,15);
+      assert.ok(props.after.pattern);
+    } else assert(!props.after && !props.limit);
+    if(tool.name==="getParallelContexts")assert(tool.inputSchema.required.includes("foreignWords"));
   }
   if (tool.name==="batchCount") {
     assert.equal(props.queries.minItems,2);
